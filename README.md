@@ -10,7 +10,8 @@ Early development — v0.1.0 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
-- IPv4 address and CIDR input.
+- IPv4 address and CIDR input, including multiple subnet targets in one scan.
+- Deduplicated target handling for overlapping or repeated ranges, with a 16,384-address aggregate scan ceiling.
 - TCP connection checks against common ports.
 - Reverse DNS hostname lookup when available.
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
@@ -20,7 +21,7 @@ The first milestone includes:
 
 ## Important discovery limitation
 
-This first scanner identifies devices that accept connections on the checked TCP ports. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
+The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
@@ -39,10 +40,11 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 ## Roadmap
 
 1. Reliable discovery and clear scan-state reporting.
-2. Expanded device identification and manufacturer/OUI coverage.
-3. User-configurable port checks and service hints.
-4. Plain-English network insights and CSV export.
-5. Windows packaging, installer, icons, and automated release builds.
+2. Multi-subnet scanning across directly connected and routed IPv4 networks.
+3. Infrastructure discovery with authorized SNMPv3 read-only queries, LLDP/CDP neighbor data, and device classification.
+4. Expanded device identification and manufacturer/OUI coverage.
+5. User-configurable port checks, service hints, topology visualization, and CSV export.
+6. Windows packaging, installer, icons, and automated release builds.
 
 ## Technology
 
@@ -51,6 +53,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 - Tokio
 - ipnet
 - Reverse DNS lookup
+- Windows ARP cache integration
 
 ## License
 
