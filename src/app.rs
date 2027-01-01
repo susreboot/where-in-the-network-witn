@@ -1081,8 +1081,7 @@ impl eframe::App for WitnApp {
                             .stroke(egui::Stroke::new(1.0, border()))
                             .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(
-                                        egui::Color32::from_rgb(112, 230, 174)));
+                                    ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(green()));
                                     ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(muted()));
                                 });
                                 ui.label(egui::RichText::new("Saved API secrets are protected by the current Windows user profile. WITN does not store them in its own configuration files. Organization IDs and endpoint fields remain in memory for this session.")
