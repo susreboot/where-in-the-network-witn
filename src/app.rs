@@ -1377,11 +1377,11 @@ impl eframe::App for WitnApp {
                                     ui.label(device.device_type.as_deref().unwrap_or("Unclassified"));
                                     ui.label(device.device_type_source.as_deref().unwrap_or("-"));
                                     ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()));
+                                    ui.label(device.os_fingerprint_source.as_deref().unwrap_or("-"));
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
                                     ui.label(if device.udp_responsive_ports.is_empty() { "-".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
-                                    ui.label(device.os_fingerprint_source.as_deref().unwrap_or("-"));
                                     ui.label(device.icmp_response_ms.map(|ms| format!("Yes ({ms} ms)")).unwrap_or_else(|| "No reply / not enabled".into()));
                                     ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
