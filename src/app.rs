@@ -311,7 +311,7 @@ impl eframe::App for WitnApp {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
-                        for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE TIME"] {
+                        for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE DURATION"] {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
                         }
                         ui.end_row();
