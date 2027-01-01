@@ -11,6 +11,9 @@ pub struct Device {
     pub manufacturer: Option<String>,
     pub open_ports: Vec<u16>,
     pub response_ms: Option<u128>,
+    pub os_fingerprint: Option<String>,
+    pub os_accuracy: Option<u8>,
+    pub services: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
