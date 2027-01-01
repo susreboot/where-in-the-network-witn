@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.2.0 preview.
+Early development — v0.2.1 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -38,7 +38,7 @@ The first milestone includes:
 
 ## Discovery architecture
 
-The scan form provides focused TCP profiles: **Common** checks the existing default ports; **Windows / SMB** checks common Windows management and file-sharing ports; **Network infrastructure** checks common SSH, HTTPS, and network-device management ports; and **Web services** checks common HTTP/HTTPS alternatives. Selecting **Custom** clears the preset and allows up to 128 operator-selected TCP ports. All profiles perform TCP connection checks only. They do not log in, issue configuration commands, or establish that a service is vulnerable. ICMP discovery is a separate planned option and is not included in this milestone.
+The scan form also offers optional ICMP echo discovery. When enabled, WITN sends one bounded ping request per target using the operating system ping utility. A successful reply is recorded as ICMP evidence separately from TCP response time and open ports. The default remains disabled. A missing ICMP reply is inconclusive because endpoint firewalls and network ACLs often filter echo requests. ICMP does not replace TCP checks and does not change network configuration.\n\nThe scan form provides focused TCP profiles: **Common** checks the existing default ports; **Windows / SMB** checks common Windows management and file-sharing ports; **Network infrastructure** checks common SSH, HTTPS, and network-device management ports; and **Web services** checks common HTTP/HTTPS alternatives. Selecting **Custom** clears the preset and allows up to 128 operator-selected TCP ports. All profiles perform TCP connection checks only. They do not log in, issue configuration commands, or establish that a service is vulnerable. ICMP discovery is a separate planned option and is not included in this milestone.
 
 The desktop UI submits target ranges to the discovery engine through a provider-neutral request and event contract. The initial provider is the native Rust TCP-connect scanner. The scanner keeps target enumeration, configurable TCP port checks, and local neighbor-cache observations as separate responsibilities. The scan UI accepts comma- or whitespace-separated TCP ports; blank input selects ports 22, 53, 80, 135, 139, 443, 445, and 3389. Custom selections are deduplicated, validated (1–65535), and limited to 128 ports. Local ARP/neighbor-cache entries are collected independently before and after TCP probing and merged into the same inventory records. Cache entries can be stale and are not proof that a device is currently reachable. Discovered devices use a shared model so future providers can contribute observations without requiring the NOC and inventory views to understand provider-specific output formats.
 
@@ -142,7 +142,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ### Stage 3 — Expand native discovery
 - [x] Add named TCP port profiles for common endpoints, Windows / SMB, network infrastructure, and web services, while retaining custom TCP port selection.
-- [ ] Add optional ICMP host discovery.
+- [x] Add optional ICMP echo host discovery with a bounded one-ping probe and distinct response evidence.
 - [ ] Carefully scoped UDP discovery where useful.
 - [ ] Improve hostname, OS, MAC, and device-type enrichment using multiple evidence sources.
 - [ ] Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.
