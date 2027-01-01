@@ -15,7 +15,7 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
             return;
         }
         let mut command = Command::new("nmap");
-        command.args(["-sT", "-sV", "--version-light", "--top-ports", "100", "-O", "--osscan-limit", "-Pn", "-T3", "-oX", "-"]);
+        command.args(["-sT", "-sV", "--version-light", "--top-ports", "100", "-O", "--osscan-limit", "-T3", "-oX", "-"]);
         for network in &networks { command.arg(network.to_string()); }
         command.stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = match command.spawn() {
