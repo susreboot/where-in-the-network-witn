@@ -1,9 +1,68 @@
 use crate::{credential_store, discovery::{self, Device, DiscoveryRequest, ScanEvent}, scanner, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
 use eframe::egui;
+use serde::{Deserialize, Serialize};
 use std::{
     net::Ipv4Addr,
     sync::{atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver}, Arc},
 };
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+struct AppPreferences {
+    theme_mode: u8,
+    inventory_search: String,
+    inventory_port_filter: String,
+    inventory_host_filter: String,
+    inventory_sort: String,
+    preferences_loaded: bool,
+    last_saved_preferences: Option<AppPreferences>,
+}
+
+fn preferences_path() -> Option<std::path::PathBuf> {
+    let root = std::env::var_os("LOCALAPPDATA")
+        .or_else(|| std::env::var_os("APPDATA"))
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(std::path::PathBuf::from))?;
+    Some(root.join("WITN").join("preferences.json"))
+}
+
+fn load_preferences() -> Result<AppPreferences, String> {
+    let Some(path) = preferences_path() else {
+        return Err("No per-user application-data directory is available.".into());
+    };
+    if !path.exists() {
+        return Ok(AppPreferences::default());
+    }
+    let contents = std::fs::read_to_string(&path)
+        .map_err(|error| format!("Could not read preferences: {error}"))?;
+    let mut preferences: AppPreferences = serde_json::from_str(&contents)
+        .map_err(|error| format!("Could not parse preferences: {error}"))?;
+    preferences.theme_mode = preferences.theme_mode.min(2);
+    if !["", "Resolved", "Unresolved", "Open ports"].contains(&preferences.inventory_host_filter.as_str()) {
+        preferences.inventory_host_filter.clear();
+    }
+    if !["", "IP address", "Hostname", "Manufacturer", "Open ports", "Response time"].contains(&preferences.inventory_sort.as_str()) {
+        preferences.inventory_sort.clear();
+    }
+    Ok(preferences)
+}
+
+fn save_preferences(preferences: &AppPreferences) -> Result<(), String> {
+    let Some(path) = preferences_path() else {
+        return Err("No per-user application-data directory is available.".into());
+    };
+    let parent = path.parent().ok_or_else(|| "Invalid preferences path.".to_string())?;
+    std::fs::create_dir_all(parent)
+        .map_err(|error| format!("Could not create preferences directory: {error}"))?;
+    let contents = serde_json::to_string_pretty(preferences)
+        .map_err(|error| format!("Could not serialize preferences: {error}"))?;
+    let temporary = path.with_extension("json.tmp");
+    std::fs::write(&temporary, contents)
+        .map_err(|error| format!("Could not write preferences: {error}"))?;
+    std::fs::rename(&temporary, &path)
+        .map_err(|error| format!("Could not finalize preferences file: {error}"))?;
+    Ok(())
+}
 
 
 #[cfg(windows)]
@@ -666,6 +725,20 @@ impl WitnApp {
 
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if !self.preferences_loaded {
+            match load_preferences() {
+                Ok(preferences) => {
+                    self.theme_mode = preferences.theme_mode;
+                    self.inventory_search = preferences.inventory_search;
+                    self.inventory_port_filter = preferences.inventory_port_filter;
+                    self.inventory_host_filter = preferences.inventory_host_filter;
+                    self.inventory_sort = preferences.inventory_sort;
+                    self.last_saved_preferences = Some(preferences);
+                }
+                Err(message) => self.settings_notice = Some(message),
+            }
+            self.preferences_loaded = true;
+        }
         LIGHT_MODE.store(self.theme_mode == 1, std::sync::atomic::Ordering::Relaxed);
         NEON_MODE.store(self.theme_mode == 2, std::sync::atomic::Ordering::Relaxed);
         configure_style(ctx);
@@ -1668,5 +1741,24 @@ impl eframe::App for WitnApp {
                     });
                 });
             });
+
+        let preferences = AppPreferences {
+            theme_mode: self.theme_mode.min(2),
+            inventory_search: self.inventory_search.clone(),
+            inventory_port_filter: self.inventory_port_filter.clone(),
+            inventory_host_filter: self.inventory_host_filter.clone(),
+            inventory_sort: self.inventory_sort.clone(),
+        };
+        if self.preferences_loaded && self.last_saved_preferences.as_ref() != Some(&preferences) {
+            match save_preferences(&preferences) {
+                Ok(()) => {
+                    self.last_saved_preferences = Some(preferences);
+                    if self.settings_notice.as_deref().is_some_and(|message| message.starts_with("Could not ")) {
+                        self.settings_notice = None;
+                    }
+                }
+                Err(message) => self.settings_notice = Some(message),
+            }
+        }
     }
 }
