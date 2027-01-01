@@ -5,14 +5,16 @@ use std::{
     sync::mpsc::{self, Receiver},
 };
 
-const BG: egui::Color32 = egui::Color32::from_rgb(10, 15, 24);
-const PANEL: egui::Color32 = egui::Color32::from_rgb(17, 25, 38);
-const PANEL_ALT: egui::Color32 = egui::Color32::from_rgb(21, 31, 46);
-const BORDER: egui::Color32 = egui::Color32::from_rgb(39, 53, 72);
-const CYAN: egui::Color32 = egui::Color32::from_rgb(43, 210, 224);
-const MUTED: egui::Color32 = egui::Color32::from_rgb(137, 155, 176);
-const WHITE: egui::Color32 = egui::Color32::from_rgb(232, 240, 248);
-const GREEN: egui::Color32 = egui::Color32::from_rgb(73, 211, 151);
+static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn bg() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(242, 246, 250) } else { egui::Color32::from_rgb(10, 15, 24) } }
+fn panel() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(255, 255, 255) } else { egui::Color32::from_rgb(17, 25, 38) } }
+fn panel_alt() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(232, 239, 246) } else { egui::Color32::from_rgb(21, 31, 46) } }
+fn border() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(202, 214, 226) } else { egui::Color32::from_rgb(39, 53, 72) } }
+fn cyan() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 126, 150) } else { egui::Color32::from_rgb(43, 210, 224) } }
+fn muted() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(91, 108, 126) } else { egui::Color32::from_rgb(137, 155, 176) } }
+fn white() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(27, 39, 52) } else { egui::Color32::from_rgb(232, 240, 248) } }
+fn green() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
 
 fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
@@ -54,20 +56,21 @@ fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
 
 pub fn configure_style(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
-    style.visuals = egui::Visuals::dark();
-    style.visuals.panel_fill = BG;
-    style.visuals.window_fill = PANEL;
-    style.visuals.extreme_bg_color = egui::Color32::from_rgb(8, 12, 19);
-    style.visuals.faint_bg_color = PANEL_ALT;
-    style.visuals.override_text_color = Some(WHITE);
-    style.visuals.widgets.noninteractive.bg_fill = PANEL;
-    style.visuals.widgets.noninteractive.fg_stroke.color = MUTED;
-    style.visuals.widgets.inactive.bg_fill = PANEL_ALT;
-    style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, BORDER);
-    style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(29, 47, 63);
-    style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, CYAN);
-    style.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(25, 64, 76);
-    style.visuals.selection.bg_fill = egui::Color32::from_rgb(20, 104, 119);
+    let light = LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed);
+    style.visuals = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
+    style.visuals.panel_fill = bg();
+    style.visuals.window_fill = panel();
+    style.visuals.extreme_bg_color = if light { egui::Color32::from_rgb(226, 234, 242) } else { egui::Color32::from_rgb(8, 12, 19) };
+    style.visuals.faint_bg_color = panel_alt();
+    style.visuals.override_text_color = Some(white());
+    style.visuals.widgets.noninteractive.bg_fill = panel();
+    style.visuals.widgets.noninteractive.fg_stroke.color = muted();
+    style.visuals.widgets.inactive.bg_fill = panel_alt();
+    style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, border());
+    style.visuals.widgets.hovered.bg_fill = if light { egui::Color32::from_rgb(218, 237, 244) } else { egui::Color32::from_rgb(29, 47, 63) };
+    style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, cyan());
+    style.visuals.widgets.active.bg_fill = if light { egui::Color32::from_rgb(194, 228, 236) } else { egui::Color32::from_rgb(25, 64, 76) };
+    style.visuals.selection.bg_fill = if light { egui::Color32::from_rgb(190, 229, 238) } else { egui::Color32::from_rgb(20, 104, 119) };
     style.spacing.item_spacing = egui::vec2(10.0, 10.0);
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
     ctx.set_style(style);
@@ -122,6 +125,7 @@ pub struct WitnApp {
     settings_notice: Option<String>,
     gateway_checked: bool,
     gateway_ip: Option<Ipv4Addr>,
+    light_mode: bool,
 }
 
 impl WitnApp {
@@ -229,13 +233,13 @@ impl WitnApp {
     }
 
     fn metric(ui: &mut egui::Ui, label: &str, value: String, note: impl Into<String>) {
-        egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+        egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
             .corner_radius(egui::CornerRadius::same(10)).inner_margin(16.0)
             .show(ui, |ui| {
-                ui.label(egui::RichText::new(label.to_uppercase()).size(10.0).strong().color(MUTED));
+                ui.label(egui::RichText::new(label.to_uppercase()).size(10.0).strong().color(muted()));
                 ui.add_space(7.0);
-                ui.label(egui::RichText::new(value).size(27.0).strong().color(WHITE));
-                ui.label(egui::RichText::new(note.into()).size(11.0).color(MUTED));
+                ui.label(egui::RichText::new(value).size(27.0).strong().color(white()));
+                ui.label(egui::RichText::new(note.into()).size(11.0).color(muted()));
             });
     }
 }
@@ -261,26 +265,26 @@ fn detect_default_gateway() -> Option<Ipv4Addr> {
 
 fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str, gateway_ip: Option<Ipv4Addr>) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("DISCOVERED DEVICE MAP").size(11.0).strong().color(CYAN));
-        ui.label(egui::RichText::new(format!("{} devices", devices.len())).size(10.0).color(MUTED));
+        ui.label(egui::RichText::new("DISCOVERED DEVICE MAP").size(11.0).strong().color(cyan()));
+        ui.label(egui::RichText::new(format!("{} devices", devices.len())).size(10.0).color(muted()));
     });
     if let Some(gateway) = gateway_ip {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("DEFAULT GATEWAY").size(10.0).strong().color(MUTED));
+            ui.label(egui::RichText::new("DEFAULT GATEWAY").size(10.0).strong().color(muted()));
             ui.label(egui::RichText::new(gateway.to_string()).size(18.0).strong().monospace().color(egui::Color32::from_rgb(255, 190, 92)));
         });
     } else {
-        ui.label(egui::RichText::new("Default gateway not detected from the active IPv4 routing table.").size(10.0).color(MUTED));
+        ui.label(egui::RichText::new("Default gateway not detected from the active IPv4 routing table.").size(10.0).color(muted()));
     }
     ui.label(egui::RichText::new("Grouped by scanned subnet. These groupings do not represent confirmed physical connections.")
-        .size(10.0).color(MUTED));
+        .size(10.0).color(muted()));
     ui.add_space(12.0);
     if devices.is_empty() {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 100.0), egui::Sense::hover());
-        ui.painter().rect_filled(rect, egui::CornerRadius::same(10), PANEL_ALT);
+        ui.painter().rect_filled(rect, egui::CornerRadius::same(10), panel_alt());
         ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER,
             "Run a network scan to discover devices",
-            egui::FontId::proportional(13.0), MUTED);
+            egui::FontId::proportional(13.0), muted());
         return;
     }
 
@@ -330,16 +334,16 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
         );
         painter.rect_filled(group_rect, egui::CornerRadius::same(10), egui::Color32::from_rgb(16, 27, 39));
         painter.rect_stroke(group_rect, egui::CornerRadius::same(10),
-            egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+            egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
 
         let header = egui::Rect::from_min_size(group_rect.min + egui::vec2(12.0, 9.0),
             egui::vec2((group_rect.width() - 24.0).max(100.0), 24.0));
-        painter.circle_filled(header.left_center() + egui::vec2(5.0, 0.0), 4.0, CYAN);
+        painter.circle_filled(header.left_center() + egui::vec2(5.0, 0.0), 4.0, cyan());
         painter.text(header.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER,
-            label, egui::FontId::proportional(12.5), WHITE);
+            label, egui::FontId::proportional(12.5), white());
         painter.text(header.right_center(), egui::Align2::RIGHT_CENTER,
             format!("{} HOST{}", members.len(), if members.len() == 1 { "" } else { "S" }),
-            egui::FontId::proportional(9.5), CYAN);
+            egui::FontId::proportional(9.5), cyan());
 
         for (index, device) in members.iter().enumerate() {
             let col = index % columns;
@@ -347,28 +351,28 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             let x = group_rect.left() + 12.0 + col as f32 * (card_width + 12.0);
             let y = group_rect.top() + 42.0 + row as f32 * (card_height + 10.0);
             let node = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(card_width, card_height));
-            painter.rect_filled(node, egui::CornerRadius::same(8), PANEL_ALT);
+            painter.rect_filled(node, egui::CornerRadius::same(8), panel_alt());
             painter.rect_stroke(node, egui::CornerRadius::same(8),
                 egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 67, 83)), egui::StrokeKind::Inside);
             painter.rect_filled(
                 egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
-                egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, CYAN);
+                egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, cyan());
 
             let hostname = device.hostname.as_deref().filter(|name| !name.trim().is_empty())
                 .unwrap_or("Unknown device");
             painter.text(node.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP,
-                hostname, egui::FontId::proportional(12.0), WHITE);
+                hostname, egui::FontId::proportional(12.0), white());
             painter.text(node.left_top() + egui::vec2(12.0, 31.0), egui::Align2::LEFT_TOP,
-                device.ip.to_string(), egui::FontId::monospace(10.5), CYAN);
+                device.ip.to_string(), egui::FontId::monospace(10.5), cyan());
 
             let identity = device.mac_address.as_deref()
                 .or(device.manufacturer.as_deref()).unwrap_or("Identity unavailable");
             painter.text(node.left_bottom() + egui::vec2(12.0, -8.0), egui::Align2::LEFT_BOTTOM,
-                identity, egui::FontId::proportional(9.0), MUTED);
+                identity, egui::FontId::proportional(9.0), muted());
 
             if device.open_ports.is_empty() {
                 painter.text(node.left_bottom() + egui::vec2(12.0, -8.0), egui::Align2::LEFT_BOTTOM,
-                    "No open TCP ports detected", egui::FontId::proportional(9.0), MUTED);
+                    "No open TCP ports detected", egui::FontId::proportional(9.0), muted());
             } else {
                 let mut port_x = node.left() + 12.0;
                 let port_y = node.top() + 56.0;
@@ -395,9 +399,9 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
 }
 
 fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
-    ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(CYAN));
+    ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(cyan()));
     ui.label(egui::RichText::new("Connections reported by this device. One-sided observations are shown as observed, not independently verified links.")
-        .size(10.0).color(MUTED));
+        .size(10.0).color(muted()));
 
     let width = ui.available_width().max(640.0);
     let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, 330.0), egui::Sense::hover());
@@ -408,20 +412,20 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
     let root_rect = egui::Rect::from_center_size(center, egui::vec2(210.0, 66.0));
     painter.rect_filled(root_rect, egui::CornerRadius::same(9), egui::Color32::from_rgb(20, 65, 78));
     painter.rect_stroke(root_rect, egui::CornerRadius::same(9),
-        egui::Stroke::new(1.5, CYAN), egui::StrokeKind::Inside);
+        egui::Stroke::new(1.5, cyan()), egui::StrokeKind::Inside);
     painter.text(root_rect.center() - egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
         if info.system_name.is_empty() { "Discovered device" } else { &info.system_name },
-        egui::FontId::proportional(13.0), WHITE);
+        egui::FontId::proportional(13.0), white());
     painter.text(root_rect.center() + egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
-        &info.target, egui::FontId::monospace(10.0), CYAN);
+        &info.target, egui::FontId::monospace(10.0), cyan());
 
     if info.neighbors.is_empty() {
         painter.text(center + egui::vec2(0.0, 76.0), egui::Align2::CENTER_CENTER,
             "No LLDP neighbors were returned by this device",
-            egui::FontId::proportional(12.0), MUTED);
+            egui::FontId::proportional(12.0), muted());
         painter.text(center + egui::vec2(0.0, 98.0), egui::Align2::CENTER_CENTER,
             "Enable LLDP and permit the LLDP-MIB in the SNMPv3 view to discover links",
-            egui::FontId::proportional(10.0), MUTED);
+            egui::FontId::proportional(10.0), muted());
         return;
     }
 
@@ -445,30 +449,32 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
             .filter(|description| !description.is_empty())
             .unwrap_or(neighbor.local_port.as_str());
         painter.text(midpoint + egui::vec2(0.0, -9.0), egui::Align2::CENTER_CENTER,
-            format!("Local: {local_port}"), egui::FontId::proportional(9.0), MUTED);
+            format!("Local: {local_port}"), egui::FontId::proportional(9.0), muted());
     }
     for (neighbor, node_rect) in nodes {
-        painter.rect_filled(node_rect, egui::CornerRadius::same(8), PANEL_ALT);
+        painter.rect_filled(node_rect, egui::CornerRadius::same(8), panel_alt());
         painter.rect_stroke(node_rect, egui::CornerRadius::same(8),
-            egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+            egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
         let name = if neighbor.remote_system.is_empty() { "Unnamed neighbor".to_string() }
             else { neighbor.remote_system.chars().take(24).collect::<String>() };
         painter.text(node_rect.center() - egui::vec2(0.0, 9.0), egui::Align2::CENTER_CENTER,
-            name, egui::FontId::proportional(11.0), WHITE);
+            name, egui::FontId::proportional(11.0), white());
         painter.text(node_rect.center() + egui::vec2(0.0, 11.0), egui::Align2::CENTER_CENTER,
             format!("Remote port: {}", if neighbor.remote_port.is_empty() { "Unknown" } else { &neighbor.remote_port }),
-            egui::FontId::proportional(9.0), MUTED);
+            egui::FontId::proportional(9.0), muted());
     }
     if info.neighbors.len() > visible_count {
         painter.text(egui::pos2(canvas.right() - 12.0, canvas.bottom() - 12.0),
             egui::Align2::RIGHT_BOTTOM,
             format!("+ {} additional neighbors not drawn", info.neighbors.len() - visible_count),
-            egui::FontId::proportional(10.0), MUTED);
+            egui::FontId::proportional(10.0), muted());
     }
 }
 
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
+        configure_style(ctx);
         self.poll_scan(ctx);
         self.poll_snmp(ctx);
         if !self.gateway_checked {
@@ -477,22 +483,27 @@ impl eframe::App for WitnApp {
         }
 
         egui::TopBottomPanel::top("topbar").frame(
-            egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(24, 15))
-                .stroke(egui::Stroke::new(1.0, BORDER))
+            egui::Frame::new().fill(panel()).inner_margin(egui::Margin::symmetric(24, 15))
+                .stroke(egui::Stroke::new(1.0, border()))
         ).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                draw_icon(ui, 0, CYAN);
+                draw_icon(ui, 0, cyan());
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("WITN").size(20.0).strong().color(WHITE));
-                    ui.label(egui::RichText::new("WHERE IN THE NETWORK").size(9.0).strong().color(MUTED));
+                    ui.label(egui::RichText::new("WITN").size(20.0).strong().color(white()));
+                    ui.label(egui::RichText::new("WHERE IN THE NETWORK").size(9.0).strong().color(muted()));
                 });
                 ui.add_space(18.0);
                 ui.separator();
+                if ui.button(if self.light_mode { "Light mode" } else { "Dark mode" }).clicked() {
+                    self.light_mode = !self.light_mode;
+                    LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
+                    configure_style(ctx);
+                }
                 if ui.button("Settings").clicked() { self.settings_open = !self.settings_open; }
-                ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(MUTED));
+                ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(muted()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("●  LOCAL SCAN ENGINE").size(10.0).strong().color(GREEN));
-                    ui.label(egui::RichText::new("v0.1.0  /  PREVIEW").size(10.0).color(MUTED));
+                    ui.label(egui::RichText::new("●  LOCAL SCAN ENGINE").size(10.0).strong().color(green()));
+                    ui.label(egui::RichText::new("v0.1.0  /  PREVIEW").size(10.0).color(muted()));
                 });
             });
         });
@@ -502,48 +513,48 @@ impl eframe::App for WitnApp {
                 .inner_margin(egui::Margin::same(18)))
             .show(ctx, |ui| {
                 ui.add_space(10.0);
-                ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
+                ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(muted()));
                 ui.add_space(12.0);
-                if ui.selectable_label(!self.noc_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open { CYAN } else { WHITE })).clicked() {
+                if ui.selectable_label(!self.noc_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open { cyan() } else { white() })).clicked() {
                     self.noc_open = false;
                 }
                 ui.add_space(10.0);
-                if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { CYAN } else { WHITE })).clicked() {
+                if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { cyan() } else { white() })).clicked() {
                     self.noc_open = true;
                 }
                 ui.add_space(10.0);
-                ui.horizontal(|ui| { draw_icon(ui, 1, WHITE); ui.label(egui::RichText::new("Device discovery").size(13.0).color(WHITE)); });
+                ui.horizontal(|ui| { draw_icon(ui, 1, white()); ui.label(egui::RichText::new("Device discovery").size(13.0).color(white())); });
                 ui.add_space(10.0);
-                ui.horizontal(|ui| { draw_icon(ui, 2, MUTED); ui.label(egui::RichText::new("Scan history").size(13.0).color(MUTED)); });
+                ui.horizontal(|ui| { draw_icon(ui, 2, muted()); ui.label(egui::RichText::new("Scan history").size(13.0).color(muted())); });
                 ui.add_space(10.0);
-                if ui.selectable_label(self.settings_open, egui::RichText::new("⚙  Settings").size(13.0).color(if self.settings_open { CYAN } else { WHITE })).clicked() {
+                if ui.selectable_label(self.settings_open, egui::RichText::new("⚙  Settings").size(13.0).color(if self.settings_open { cyan() } else { white() })).clicked() {
                     self.settings_open = !self.settings_open;
                 }
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(14.0);
-                ui.label(egui::RichText::new("ABOUT WITN").size(10.0).strong().color(MUTED));
+                ui.label(egui::RichText::new("ABOUT WITN").size(10.0).strong().color(muted()));
                 ui.add_space(8.0);
-                ui.label(egui::RichText::new("A clearer view of what's connected to your network.").size(12.0).color(MUTED));
+                ui.label(egui::RichText::new("A clearer view of what's connected to your network.").size(12.0).color(muted()));
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
-                    ui.label(egui::RichText::new("KNOW WHAT'S CONNECTED.").size(9.0).strong().color(CYAN));
-                    ui.label(egui::RichText::new("WITN  •  OPEN SOURCE").size(9.0).color(MUTED));
+                    ui.label(egui::RichText::new("KNOW WHAT'S CONNECTED.").size(9.0).strong().color(cyan()));
+                    ui.label(egui::RichText::new("WITN  •  OPEN SOURCE").size(9.0).color(muted()));
                 });
             });
 
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)
+        egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if self.noc_open {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(egui::RichText::new("Network Operations Center").size(25.0).strong().color(WHITE));
+                        ui.label(egui::RichText::new("Network Operations Center").size(25.0).strong().color(white()));
                         ui.label(egui::RichText::new("A live operational view of discovered network assets.")
-                            .size(12.0).color(MUTED));
+                            .size(12.0).color(muted()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(egui::RichText::new(if self.scanning { "●  SCAN IN PROGRESS" } else if self.completed { "●  SCAN COMPLETE" } else { "●  AWAITING SCAN" })
-                            .size(10.0).strong().color(if self.scanning { CYAN } else { GREEN }));
+                            .size(10.0).strong().color(if self.scanning { cyan() } else { green() }));
                     });
                 });
                 ui.add_space(18.0);
@@ -554,18 +565,18 @@ impl eframe::App for WitnApp {
                     Self::metric(&mut columns[2], "MAC identified", identified.to_string(), "Local neighbor-cache matches");
                 });
                 ui.add_space(18.0);
-                egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                     .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                         draw_discovered_topology(ui, &self.devices, &self.network, self.gateway_ip);
                     });
                 ui.add_space(18.0);
-                ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(CYAN));
-                egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(cyan()));
+                egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
                                 for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN PORTS"] {
-                                    ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
                                 for device in &self.devices {
@@ -583,19 +594,19 @@ impl eframe::App for WitnApp {
                     });
                 ui.add_space(10.0);
                 ui.label(egui::RichText::new("Topology links currently represent scan-range grouping, not confirmed physical connections. LLDP-based infrastructure links will be layered in as device observations become available.")
-                    .size(10.0).color(MUTED));
+                    .size(10.0).color(muted()));
             } else {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("Network overview").size(25.0).strong().color(WHITE));
+                    ui.label(egui::RichText::new("Network overview").size(25.0).strong().color(white()));
                     ui.label(egui::RichText::new("Discover devices and understand what's happening on your network.")
-                        .size(12.0).color(MUTED));
+                        .size(12.0).color(muted()));
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.scanning {
-                        ui.label(egui::RichText::new("●  SCAN IN PROGRESS").size(10.0).strong().color(CYAN));
+                        ui.label(egui::RichText::new("●  SCAN IN PROGRESS").size(10.0).strong().color(cyan()));
                     } else {
-                        ui.label(egui::RichText::new("●  READY").size(10.0).strong().color(GREEN));
+                        ui.label(egui::RichText::new("●  READY").size(10.0).strong().color(green()));
                     }
                 });
             });
@@ -608,18 +619,18 @@ impl eframe::App for WitnApp {
             });
             ui.add_space(18.0);
 
-            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    draw_icon(ui, 3, CYAN);
+                    draw_icon(ui, 3, cyan());
                     ui.label(egui::RichText::new("Start a network scan").size(15.0).strong());
                 });
                 ui.label(egui::RichText::new("Enter an IPv4 address or CIDR range you are authorized to scan.")
-                    .size(11.0).color(MUTED));
+                    .size(11.0).color(muted()));
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("What is CIDR?").size(11.0).strong().color(CYAN));
+                ui.label(egui::RichText::new("What is CIDR?").size(11.0).strong().color(cyan()));
                 ui.label(egui::RichText::new("CIDR uses a slash and number to define how large a network range is. For example, 192.168.1.0/24 scans the local /24 network (254 host addresses). A /32 scans just one IP address. Smaller prefix numbers cover larger networks; WITN currently limits scans to 4,096 addresses.")
-                    .size(10.0).color(MUTED));
+                    .size(10.0).color(muted()));
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::multiline(&mut self.network)
@@ -629,7 +640,7 @@ impl eframe::App for WitnApp {
                     let button = egui::Button::new(
                         egui::RichText::new(if self.scanning { "Scanning…" } else { "Start scan" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
-                    ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
+                    ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
                 });
                 // Preview all configured ranges and the deduplicated target count.
@@ -640,15 +651,15 @@ impl eframe::App for WitnApp {
                             let total = scanner::target_count(&networks);
                             ui.add_space(10.0);
                             egui::Frame::new()
-                                .fill(PANEL_ALT)
-                                .stroke(egui::Stroke::new(1.0, BORDER))
+                                .fill(panel_alt())
+                                .stroke(egui::Stroke::new(1.0, border()))
                                 .corner_radius(egui::CornerRadius::same(8))
                                 .inner_margin(10.0)
                                 .show(ui, |ui| {
                                     ui.label(egui::RichText::new(format!(
                                         "SCAN PLAN  •  {} unique target ranges  •  {} addresses",
                                         networks.len(), total
-                                    )).size(12.0).strong().color(CYAN));
+                                    )).size(12.0).strong().color(cyan()));
                                     ui.add_space(5.0);
                                     for network in &networks {
                                         let hosts = if network.prefix_len() == 32 {
@@ -659,7 +670,7 @@ impl eframe::App for WitnApp {
                                         ui.label(egui::RichText::new(format!(
                                             "{}  •  {} targets",
                                             network, hosts
-                                        )).size(11.0).monospace().color(WHITE));
+                                        )).size(11.0).monospace().color(white()));
                                     }
                                 });
                         }
@@ -678,31 +689,31 @@ impl eframe::App for WitnApp {
                     ui.add_space(12.0);
                     ui.add(egui::ProgressBar::new(if self.total > 0 { self.checked as f32 / self.total as f32 } else { 0.0 })
                         .text(format!("Checking addresses  •  {} / {}", self.checked, self.total))
-                        .fill(CYAN));
+                        .fill(cyan()));
                 }
             });
 
             ui.add_space(20.0);
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Discovered devices").size(16.0).strong());
-                ui.label(egui::RichText::new(format!("{} found", self.devices.len())).size(10.0).color(MUTED));
+                ui.label(egui::RichText::new(format!("{} found", self.devices.len())).size(10.0).color(muted()));
             });
             ui.add_space(8.0);
 
-            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(10)).inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
                         for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE DURATION"] {
-                            ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                            ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                         }
                         ui.end_row();
                         let mut sorted = self.devices.clone();
                         sorted.sort_by_key(|device| device.ip);
                         for device in sorted {
-                            ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(CYAN));
+                            ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan()));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
                             ui.label(device.hostname_source.as_deref().unwrap_or("—"));
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
@@ -717,10 +728,10 @@ impl eframe::App for WitnApp {
                         ui.add_space(18.0);
                         ui.vertical_centered(|ui| {
                             ui.label(egui::RichText::new(if self.scanning { "Looking for devices…" } else if self.completed { "No devices responded on the checked TCP ports." } else { "Your discovered devices will appear here." })
-                                .size(12.0).color(MUTED));
+                                .size(12.0).color(muted()));
                             if self.completed {
                                 ui.label(egui::RichText::new("A quiet result does not prove a device is offline. Firewalls may block connection attempts.")
-                                    .size(10.0).color(MUTED));
+                                    .size(10.0).color(muted()));
                             }
                         });
                         ui.add_space(18.0);
@@ -729,55 +740,55 @@ impl eframe::App for WitnApp {
             });
             ui.add_space(10.0);
             ui.label(egui::RichText::new("Discovery uses TCP connection checks on selected common ports. Devices that block these checks may not appear.")
-                .size(10.0).color(MUTED));
+                .size(10.0).color(muted()));
 
             ui.add_space(18.0);
-            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                     draw_discovered_topology(ui, &self.devices, &self.network, self.gateway_ip);
                 });
 
             ui.add_space(22.0);
-            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    draw_icon(ui, 0, CYAN);
+                    draw_icon(ui, 0, cyan());
                     ui.label(egui::RichText::new("SNMPv3 infrastructure discovery").size(15.0).strong());
-                    ui.label(egui::RichText::new("READ ONLY").size(9.0).strong().color(GREEN));
+                    ui.label(egui::RichText::new("READ ONLY").size(9.0).strong().color(green()));
                 });
                 ui.label(egui::RichText::new("Query a managed device for its standard system identity. Use an SNMPv3 account configured on that device.")
-                    .size(11.0).color(MUTED));
+                    .size(11.0).color(muted()));
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Target IP").size(11.0).color(MUTED));
+                    ui.label(egui::RichText::new("Target IP").size(11.0).color(muted()));
                     ui.add(egui::TextEdit::singleline(&mut self.snmp_target)
                         .hint_text("192.168.1.1").desired_width(180.0));
-                    ui.label(egui::RichText::new("Username").size(11.0).color(MUTED));
+                    ui.label(egui::RichText::new("Username").size(11.0).color(muted()));
                     ui.add(egui::TextEdit::singleline(&mut self.snmp_username)
                         .hint_text("SNMPv3 username").desired_width(180.0));
                 });
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("Auth passphrase").size(11.0).color(MUTED));
+                    ui.label(egui::RichText::new("Auth passphrase").size(11.0).color(muted()));
                     ui.add(egui::TextEdit::singleline(&mut self.snmp_auth_password)
                         .password(true).hint_text("Minimum 8 characters").desired_width(180.0));
-                    ui.label(egui::RichText::new("Privacy passphrase").size(11.0).color(MUTED));
+                    ui.label(egui::RichText::new("Privacy passphrase").size(11.0).color(muted()));
                     ui.add(egui::TextEdit::singleline(&mut self.snmp_privacy_password)
                         .password(true).hint_text("Minimum 8 characters").desired_width(180.0));
                 });
                 ui.add_space(5.0);
                 ui.label(egui::RichText::new("Security: SNMPv3 AuthPriv  •  SHA-256  •  AES-128  •  UDP/161")
-                    .size(10.0).color(MUTED));
+                    .size(10.0).color(muted()));
                 ui.horizontal(|ui| {
                     let button = egui::Button::new(
                         egui::RichText::new(if self.snmp_busy { "Querying device…" } else { "Query device" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
-                    ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
+                    ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.snmp_busy, button).clicked() {
                         self.begin_snmp_probe();
                     }
                     if self.snmp_busy {
                         ui.spinner();
-                        ui.label(egui::RichText::new("Waiting for SNMP response…").size(10.0).color(MUTED));
+                        ui.label(egui::RichText::new("Waiting for SNMP response…").size(10.0).color(muted()));
                     }
                 });
                 if let Some(error) = &self.snmp_error {
@@ -789,28 +800,28 @@ impl eframe::App for WitnApp {
                     ui.add_space(10.0);
                     ui.separator();
                     ui.label(egui::RichText::new(format!("DEVICE RESPONSE  •  {}", info.target))
-                        .size(10.0).strong().color(CYAN));
+                        .size(10.0).strong().color(cyan()));
                     egui::Grid::new("snmp_system_info").num_columns(2).spacing([16.0, 7.0]).show(ui, |ui| {
-                        ui.label(egui::RichText::new("System name").color(MUTED));
+                        ui.label(egui::RichText::new("System name").color(muted()));
                         ui.label(&info.system_name);
                         ui.end_row();
-                        ui.label(egui::RichText::new("System description").color(MUTED));
+                        ui.label(egui::RichText::new("System description").color(muted()));
                         ui.label(&info.system_description);
                         ui.end_row();
-                        ui.label(egui::RichText::new("Object identifier").color(MUTED));
+                        ui.label(egui::RichText::new("Object identifier").color(muted()));
                         ui.label(egui::RichText::new(&info.object_identifier).monospace());
                         ui.end_row();
-                        ui.label(egui::RichText::new("Uptime").color(MUTED));
+                        ui.label(egui::RichText::new("Uptime").color(muted()));
                         ui.label(&info.uptime_ticks);
                         ui.end_row();
                     });
                     ui.add_space(12.0);
                     ui.label(egui::RichText::new(format!("VLANs  •  {} discovered", info.vlans.len()))
-                        .size(10.0).strong().color(CYAN));
+                        .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(130.0).show(ui, |ui| {
                         egui::Grid::new("snmp_vlans").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
                             for heading in ["VLAN ID", "NAME", "OBSERVED PVID PORTS"] {
-                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                             }
                             ui.end_row();
                             for vlan in &info.vlans {
@@ -823,11 +834,11 @@ impl eframe::App for WitnApp {
                     });
                     ui.add_space(12.0);
                     ui.label(egui::RichText::new(format!("LLDP NEIGHBORS  •  {} discovered", info.neighbors.len()))
-                        .size(10.0).strong().color(CYAN));
+                        .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(160.0).show(ui, |ui| {
                         egui::Grid::new("snmp_lldp").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
                             for heading in ["LOCAL PORT INDEX", "REMOTE SYSTEM", "REMOTE PORT", "CHASSIS ID", "DESCRIPTION"] {
-                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                             }
                             ui.end_row();
                             for neighbor in &info.neighbors {
@@ -844,11 +855,11 @@ impl eframe::App for WitnApp {
                     draw_lldp_topology(ui, info);
                     ui.add_space(14.0);
                     ui.label(egui::RichText::new(format!("INTERFACES  •  {} discovered", info.interfaces.len()))
-                        .size(10.0).strong().color(CYAN));
+                        .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(190.0).show(ui, |ui| {
                         egui::Grid::new("snmp_interfaces").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
                             for heading in ["INDEX", "INTERFACE", "MAC ADDRESS", "ADMIN", "OPER", "MTU", "SPEED"] {
-                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                             }
                             ui.end_row();
                             for interface in &info.interfaces {
@@ -866,7 +877,7 @@ impl eframe::App for WitnApp {
                 }
                 ui.add_space(5.0);
                 ui.label(egui::RichText::new("Credentials are used for this query only and are not written to disk. This initial milestone exposes SNMP GET requests only; it does not change device configuration.")
-                    .size(10.0).color(MUTED));
+                    .size(10.0).color(muted()));
             });
             }
             ui.add_space(36.0);
@@ -894,11 +905,11 @@ impl eframe::App for WitnApp {
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.vertical(|ui| {
-                                        ui.label(egui::RichText::new("SETTINGS & INTEGRATIONS").size(10.0).strong().color(CYAN));
+                                        ui.label(egui::RichText::new("SETTINGS & INTEGRATIONS").size(10.0).strong().color(cyan()));
                                         ui.add_space(3.0);
-                                        ui.label(egui::RichText::new("Connect WITN to your network platforms").size(20.0).strong().color(WHITE));
+                                        ui.label(egui::RichText::new("Connect WITN to your network platforms").size(20.0).strong().color(white()));
                                         ui.label(egui::RichText::new("Manage API endpoints and credentials for authorized, read-only inventory access.")
-                                            .size(11.0).color(MUTED));
+                                            .size(11.0).color(muted()));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                         egui::Frame::new().fill(egui::Color32::from_rgb(21, 67, 59))
@@ -913,28 +924,28 @@ impl eframe::App for WitnApp {
 
                         ui.add_space(18.0);
                         ui.horizontal(|ui| {
-                            ui.label(egui::RichText::new("AVAILABLE INTEGRATIONS").size(11.0).strong().color(CYAN));
+                            ui.label(egui::RichText::new("AVAILABLE INTEGRATIONS").size(11.0).strong().color(cyan()));
                             ui.label(egui::RichText::new("API connection tests and live retrieval are not enabled yet.")
-                                .size(10.0).color(MUTED));
+                                .size(10.0).color(muted()));
                         });
                         ui.add_space(9.0);
 
                         ui.columns(2, |columns| {
-                            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                                 .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0)
                                 .show(&mut columns[0], |ui| {
                                     ui.horizontal(|ui| {
-                                        ui.label(egui::RichText::new("CISCO MERAKI").size(13.0).strong().color(WHITE));
-                                        ui.label(egui::RichText::new("DASHBOARD API").size(9.0).strong().color(CYAN));
+                                        ui.label(egui::RichText::new("CISCO MERAKI").size(13.0).strong().color(white()));
+                                        ui.label(egui::RichText::new("DASHBOARD API").size(9.0).strong().color(cyan()));
                                     });
                                     ui.label(egui::RichText::new("Organization devices, networks, clients, and appliance status.")
-                                        .size(10.0).color(MUTED));
+                                        .size(10.0).color(muted()));
                                     ui.add_space(12.0);
-                                    ui.label(egui::RichText::new("API key").size(10.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new("API key").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.meraki_api_key).password(true)
                                         .hint_text("Enter Meraki API key").desired_width(f32::INFINITY));
                                     ui.add_space(8.0);
-                                    ui.label(egui::RichText::new("Organization ID (optional)").size(10.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new("Organization ID (optional)").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.meraki_organization_id)
                                         .hint_text("Meraki organization ID").desired_width(f32::INFINITY));
                                     ui.add_space(8.0);
@@ -942,58 +953,58 @@ impl eframe::App for WitnApp {
                                         self.settings_notice = Some("Meraki settings applied in memory for this session.".into());
                                     }
                                 });
-                            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                                 .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0)
                                 .show(&mut columns[1], |ui| {
                                     ui.horizontal(|ui| {
-                                        ui.label(egui::RichText::new("JUNIPER MIST").size(13.0).strong().color(WHITE));
-                                        ui.label(egui::RichText::new("CLOUD API").size(9.0).strong().color(CYAN));
+                                        ui.label(egui::RichText::new("JUNIPER MIST").size(13.0).strong().color(white()));
+                                        ui.label(egui::RichText::new("CLOUD API").size(9.0).strong().color(cyan()));
                                     });
                                     ui.label(egui::RichText::new("Wireless, switching, sites, access points, clients, and inventory.")
-                                        .size(10.0).color(MUTED));
+                                        .size(10.0).color(muted()));
                                     ui.add_space(12.0);
-                                    ui.label(egui::RichText::new("API token").size(10.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new("API token").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_api_token).password(true)
                                         .hint_text("Mist API token").desired_width(f32::INFINITY));
                                     ui.add_space(8.0);
-                                    ui.label(egui::RichText::new("Organization ID").size(10.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new("Organization ID").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_org_id)
                                         .hint_text("Mist organization ID").desired_width(f32::INFINITY));
                                 });
                         });
 
                         ui.add_space(12.0);
-                        egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                             .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new("HPE ARUBA CENTRAL").size(13.0).strong().color(WHITE));
-                                    ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(CYAN));
+                                    ui.label(egui::RichText::new("HPE ARUBA CENTRAL").size(13.0).strong().color(white()));
+                                    ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(cyan()));
                                 });
                                 ui.label(egui::RichText::new("Managed access points, switches, gateways, clients, sites, and network health.")
-                                    .size(10.0).color(MUTED));
+                                    .size(10.0).color(muted()));
                                 ui.add_space(12.0);
                                 ui.columns(2, |columns| {
-                                    columns[0].label(egui::RichText::new("API base URL").size(10.0).strong().color(MUTED));
+                                    columns[0].label(egui::RichText::new("API base URL").size(10.0).strong().color(muted()));
                                     columns[0].add(egui::TextEdit::singleline(&mut self.aruba_central_base_url)
                                         .hint_text("https://<your-central-api-host>").desired_width(f32::INFINITY));
                                     columns[0].add_space(8.0);
-                                    columns[0].label(egui::RichText::new("Client ID").size(10.0).strong().color(MUTED));
+                                    columns[0].label(egui::RichText::new("Client ID").size(10.0).strong().color(muted()));
                                     columns[0].add(egui::TextEdit::singleline(&mut self.aruba_central_client_id)
                                         .hint_text("OAuth client ID").desired_width(f32::INFINITY));
-                                    columns[1].label(egui::RichText::new("Client secret").size(10.0).strong().color(MUTED));
+                                    columns[1].label(egui::RichText::new("Client secret").size(10.0).strong().color(muted()));
                                     columns[1].add(egui::TextEdit::singleline(&mut self.aruba_central_client_secret).password(true)
                                         .hint_text("OAuth client secret").desired_width(f32::INFINITY));
                                     columns[1].add_space(8.0);
-                                    columns[1].label(egui::RichText::new("Customer / tenant ID (if required)").size(10.0).strong().color(MUTED));
+                                    columns[1].label(egui::RichText::new("Customer / tenant ID (if required)").size(10.0).strong().color(muted()));
                                     columns[1].add(egui::TextEdit::singleline(&mut self.aruba_central_customer_id)
                                         .hint_text("Customer or tenant ID").desired_width(f32::INFINITY));
                                 });
                             });
 
                         ui.add_space(12.0);
-                        egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                             .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
-                                ui.label(egui::RichText::new("PLANNED CONNECTORS").size(11.0).strong().color(CYAN));
+                                ui.label(egui::RichText::new("PLANNED CONNECTORS").size(11.0).strong().color(cyan()));
                                 ui.add_space(8.0);
                                 ui.columns(2, |columns| {
                                     for (index, (name, detail)) in [
@@ -1005,8 +1016,8 @@ impl eframe::App for WitnApp {
                                         ("ExtremeCloud IQ", "Switching, wireless, client, and site inventory."),
                                     ].iter().enumerate() {
                                         columns[index % 2].horizontal_wrapped(|ui| {
-                                            ui.label(egui::RichText::new(*name).size(10.5).strong().color(WHITE));
-                                            ui.label(egui::RichText::new(*detail).size(10.0).color(MUTED));
+                                            ui.label(egui::RichText::new(*name).size(10.5).strong().color(white()));
+                                            ui.label(egui::RichText::new(*detail).size(10.0).color(muted()));
                                         });
                                     }
                                 });
@@ -1019,14 +1030,14 @@ impl eframe::App for WitnApp {
                                 ui.horizontal(|ui| {
                                     ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(
                                         egui::Color32::from_rgb(112, 230, 174)));
-                                    ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(MUTED));
+                                    ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(muted()));
                                 });
                                 ui.label(egui::RichText::new("Saved API secrets are protected by the current Windows user profile. WITN does not store them in its own configuration files. Organization IDs and endpoint fields remain in memory for this session.")
-                                    .size(10.0).color(MUTED));
+                                    .size(10.0).color(muted()));
                                 ui.add_space(12.0);
                                 ui.horizontal_wrapped(|ui| {
                                     let save = egui::Button::new(egui::RichText::new("Save credentials").strong().color(
-                                        egui::Color32::from_rgb(7, 19, 27))).fill(CYAN);
+                                        egui::Color32::from_rgb(7, 19, 27))).fill(cyan());
                                     if ui.add(save).clicked() { save_credentials_requested = true; }
                                     if ui.button("Load saved").clicked() { load_credentials_requested = true; }
                                     if ui.button("Delete saved").clicked() { delete_credentials_requested = true; }
@@ -1034,11 +1045,11 @@ impl eframe::App for WitnApp {
                             });
                         if let Some(notice) = &self.settings_notice {
                             ui.add_space(10.0);
-                            ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
+                            ui.label(egui::RichText::new(notice).size(10.0).color(green()));
                         }
                         ui.add_space(10.0);
                         ui.label(egui::RichText::new("Connector status: configuration only. WITN does not make vendor API requests in this version.")
-                            .size(10.0).color(MUTED));
+                            .size(10.0).color(muted()));
                         ui.add_space(18.0);
                     });
                 });
@@ -1106,14 +1117,14 @@ impl eframe::App for WitnApp {
             self.aruba_central_client_secret.clear();
         }
 
-        egui::TopBottomPanel::bottom("footer").frame(egui::Frame::new().fill(PANEL)
-            .inner_margin(egui::Margin::symmetric(20, 8)).stroke(egui::Stroke::new(1.0, BORDER)))
+        egui::TopBottomPanel::bottom("footer").frame(egui::Frame::new().fill(panel())
+            .inner_margin(egui::Margin::symmetric(20, 8)).stroke(egui::Stroke::new(1.0, border())))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("WITN").strong().size(10.0).color(CYAN));
-                    ui.label(egui::RichText::new("Know what's connected.").size(10.0).color(MUTED));
+                    ui.label(egui::RichText::new("WITN").strong().size(10.0).color(cyan()));
+                    ui.label(egui::RichText::new("Know what's connected.").size(10.0).color(muted()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new("NETWORK DISCOVERY  •  LOCAL-FIRST").size(9.0).color(MUTED));
+                        ui.label(egui::RichText::new("NETWORK DISCOVERY  •  LOCAL-FIRST").size(9.0).color(muted()));
                     });
                 });
             });
