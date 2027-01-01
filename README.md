@@ -22,7 +22,7 @@ The first milestone includes:
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
-- Switchable dark and light themes, with high-contrast surfaces and cyan/teal accents, plus deliberate dashboard spacing.
+- Switchable dark and light themes with theme-aware navigation, settings surfaces, readable form fields, and high-contrast cyan/teal accents. UI status indicators use text or vector-drawn shapes rather than unsupported Unicode icon glyphs.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
 - Read-only IF-MIB interface inventory using bounded SNMP GETNEXT walks: interface description, MAC address, administrative/operational status, MTU, and reported speed.
