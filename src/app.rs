@@ -539,6 +539,14 @@ impl WitnApp {
 
 
 
+fn workspace_heading(ui: &mut egui::Ui, title: &str, subtitle: &str) {
+    ui.vertical(|ui| {
+        ui.label(egui::RichText::new(title).size(24.0).strong().color(white()));
+        ui.add_space(3.0);
+        ui.label(egui::RichText::new(subtitle).size(12.0).color(muted()));
+    });
+}
+
 fn detect_default_gateway() -> Option<Ipv4Addr> {
     // Windows route print exposes the active IPv4 default route. Select the
     // lowest-metric default route rather than assuming that the gateway is .1.
@@ -944,8 +952,7 @@ impl eframe::App for WitnApp {
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if self.help_open {
-                ui.label(egui::RichText::new("Help / About").size(25.0).strong().color(white()));
-                ui.label(egui::RichText::new("A practical guide to WITN discovery, results, and common issues.").size(12.0).color(muted()));
+                workspace_heading(ui, "Help / About", "A practical guide to WITN discovery, results, and common issues.");
                 ui.add_space(16.0);
                 egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(18.0).show(ui, |ui| {
@@ -998,8 +1005,7 @@ impl eframe::App for WitnApp {
             } else if self.history_open {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(egui::RichText::new("Scan history").size(25.0).strong().color(white()));
-                        ui.label(egui::RichText::new("Review previous scans saved on this computer.").size(12.0).color(muted()));
+                        workspace_heading(ui, "Scan history", "Review previous scans saved on this computer.");
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.button("Export history CSV").clicked() {
@@ -1129,9 +1135,7 @@ impl eframe::App for WitnApp {
             } else if self.noc_open {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
-                        ui.label(egui::RichText::new("Network Operations Center").size(25.0).strong().color(white()));
-                        ui.label(egui::RichText::new("A live operational view of discovered network assets.")
-                            .size(12.0).color(muted()));
+                        workspace_heading(ui, "Network Operations Center", "A live operational view of discovered network assets.");
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(egui::RichText::new(if self.scanning { "SCAN IN PROGRESS" } else if self.completed { "SCAN COMPLETE" } else { "AWAITING SCAN" })
@@ -1182,9 +1186,7 @@ impl eframe::App for WitnApp {
             } else {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("Network overview").size(25.0).strong().color(white()));
-                    ui.label(egui::RichText::new("Discover devices and understand what's happening on your network.")
-                        .size(12.0).color(muted()));
+                    workspace_heading(ui, "Network overview", "Discover devices and understand what's happening on your network.");
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.scanning {
