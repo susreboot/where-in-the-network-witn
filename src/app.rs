@@ -608,9 +608,20 @@ impl eframe::App for WitnApp {
                     self.noc_open = true;
                 }
                 ui.add_space(10.0);
-                ui.horizontal(|ui| { draw_icon(ui, 1, white()); ui.label(egui::RichText::new("Device discovery").size(13.0).color(white())); });
+                if ui.selectable_label(!self.noc_open && !self.history_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
+                    self.noc_open = false;
+                    self.history_open = false;
+                }
                 ui.add_space(10.0);
-                ui.horizontal(|ui| { draw_icon(ui, 2, muted()); ui.label(egui::RichText::new("Scan history").size(13.0).color(muted())); });
+                if ui.selectable_label(self.history_open, egui::RichText::new("Scan history").size(13.0).color(if self.history_open { cyan() } else { white() })).clicked() {
+                    self.history_open = true;
+                    self.noc_open = false;
+                    self.history_error = None;
+                    match crate::history::list_scans() {
+                        Ok(entries) => self.history_entries = entries,
+                        Err(message) => self.history_error = Some(message),
+                    }
+                }
                 ui.add_space(10.0);
                 if ui.selectable_label(self.settings_open, egui::RichText::new("Settings").size(13.0).color(if self.settings_open { cyan() } else { white() })).clicked() {
                     self.settings_open = !self.settings_open;
@@ -630,7 +641,81 @@ impl eframe::App for WitnApp {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            if self.noc_open {
+            if self.history_open {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new("Scan history").size(25.0).strong().color(white()));
+                        ui.label(egui::RichText::new("Review previous scans saved on this computer.").size(12.0).color(muted()));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Refresh").clicked() {
+                            match crate::history::list_scans() {
+                                Ok(entries) => { self.history_entries = entries; self.history_error = None; }
+                                Err(message) => self.history_error = Some(message),
+                            }
+                        }
+                    });
+                });
+                ui.add_space(14.0);
+                if let Some(message) = &self.history_error {
+                    ui.colored_label(danger(), message);
+                }
+                egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+                    .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
+                        if self.history_entries.is_empty() {
+                            ui.label(egui::RichText::new("No saved scans yet. Complete a scan to create your first history entry.").color(muted()));
+                        } else {
+                            let entries = self.history_entries.clone();
+                            egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
+                                for heading in ["DATE / TIME (UNIX)", "TARGETS", "DURATION", "DEVICES", "ACTION"] {
+                                    ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
+                                }
+                                ui.end_row();
+                                for entry in entries {
+                                    ui.label(entry.scanned_at.to_string());
+                                    ui.label(entry.targets.replace("\n", ", "));
+                                    ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
+                                    ui.label(entry.device_count.to_string());
+                                    if ui.button(if self.history_selected == Some(entry.id) { "Opened" } else { "Open scan" }).clicked() {
+                                        match crate::history::load_devices(entry.id) {
+                                            Ok(devices) => {
+                                                self.history_selected = Some(entry.id);
+                                                self.history_devices = devices;
+                                                self.history_error = None;
+                                            }
+                                            Err(message) => self.history_error = Some(message),
+                                        }
+                                    }
+                                    ui.end_row();
+                                }
+                            });
+                        }
+                    });
+                if let Some(id) = self.history_selected {
+                    ui.add_space(16.0);
+                    ui.label(egui::RichText::new(format!("SAVED SCAN #{} — {} DEVICES", id, self.history_devices.len())).size(10.0).strong().color(cyan()));
+                    egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+                        .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
+                            egui::ScrollArea::horizontal().max_height(300.0).show(ui, |ui| {
+                                egui::Grid::new("historical_scan_devices").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
+                                    for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "OS FINGERPRINT"] {
+                                        ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
+                                    }
+                                    ui.end_row();
+                                    for device in &self.history_devices {
+                                        ui.label(device.ip.to_string());
+                                        ui.label(device.hostname.as_deref().unwrap_or("Unknown"));
+                                        ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
+                                        ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                                        ui.label(if device.open_ports.is_empty() { "-".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
+                                        ui.label(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"));
+                                        ui.end_row();
+                                    }
+                                });
+                            });
+                        });
+                }
+            } else if self.noc_open {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(egui::RichText::new("Network Operations Center").size(25.0).strong().color(white()));
