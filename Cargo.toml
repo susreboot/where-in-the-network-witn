@@ -1,0 +1,13 @@
+[package]
+name = "witn"
+version = "0.1.0"
+edition = "2021"
+description = "WITN — Where in the Network. A clear, modern network discovery tool."
+license = "MIT"
+
+[dependencies]
+eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
+egui = "0.31"
+ipnet = "2.11"
+tokio = { version = "1.43", features = ["full"] }
+dns-lookup = "2.0"
