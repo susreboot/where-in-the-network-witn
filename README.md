@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.2.4 preview.
+Early development — v0.2.5 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -90,7 +90,7 @@ These settings do not yet make vendor API requests. The next integration milesto
 
 ## CSV exports
 
-Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. The NOC workspace provides CSV, standalone HTML, and PDF report exports. Each report includes scan status, target ranges, checked-address totals, default gateway, device and MAC counts, and the NOC asset inventory. The HTML report is self-contained and print-friendly; the PDF is generated directly by WITN. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
+Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. The NOC workspace provides CSV, standalone HTML, and PDF report exports. HTML and PDF reports use a structured executive summary, a dedicated scan-range map page, and a separate asset register; HTML includes print-to-PDF support. Each report includes scan status, target ranges, checked-address totals, default gateway, device and MAC counts, and the NOC asset inventory. The HTML report is self-contained and print-friendly; the PDF is generated directly by WITN. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
 
 ## In-app Help / About
 
