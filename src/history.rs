@@ -620,4 +620,27 @@ mod tests {
         assert_eq!(result.changed.len(), 1);
         assert!(result.changed[0].details.iter().any(|item| item == "Open TCP ports changed"));
     }
+
+    #[test]
+    fn noc_html_has_dedicated_map_and_inventory_pages() {
+        let devices = vec![device([192, 168, 1, 10], vec![443])];
+        let html = export_noc_html(&devices, "192.168.1.0/24", None, 254, 254, "Completed");
+        assert!(html.contains("class=\"map-page page-break\""));
+        assert!(html.contains("class=\"inventory-page page-break\""));
+        assert!(html.contains("Scan-range inventory map"));
+        assert!(html.contains("192.168.1.10"));
+        assert!(html.contains("Print / Save as PDF"));
+    }
+
+    #[test]
+    fn noc_pdf_places_map_on_its_own_page() {
+        let devices = vec![device([192, 168, 1, 10], vec![443])];
+        let pdf = String::from_utf8_lossy(&export_noc_pdf(
+            &devices, "192.168.1.0/24", None, 254, 254, "Completed"
+        )).to_string();
+        assert_eq!(pdf.matches("/Type /Page ").count(), 3);
+        assert!(pdf.contains("Scan-range inventory map"));
+        assert!(pdf.contains("Network asset inventory"));
+    }
+
 }
