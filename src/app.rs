@@ -231,83 +231,111 @@ impl WitnApp {
 
 
 fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str) {
-    ui.label(egui::RichText::new("DISCOVERED DEVICE TOPOLOGY").size(10.0).strong().color(CYAN));
-    ui.label(egui::RichText::new("Devices are grouped by the scan ranges they belong to. Lines show scan-range grouping, not verified physical switch connections.")
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new("DISCOVERED DEVICE MAP").size(11.0).strong().color(CYAN));
+        ui.label(egui::RichText::new(format!("{} devices", devices.len())).size(10.0).color(MUTED));
+    });
+    ui.label(egui::RichText::new("Grouped by scanned subnet. These groupings do not represent confirmed physical connections.")
         .size(10.0).color(MUTED));
+    ui.add_space(12.0);
     if devices.is_empty() {
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("Run a network scan to populate the device map.")
-            .size(11.0).color(MUTED));
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 100.0), egui::Sense::hover());
+        ui.painter().rect_filled(rect, egui::CornerRadius::same(10), PANEL_ALT);
+        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER,
+            "Run a network scan to discover devices",
+            egui::FontId::proportional(13.0), MUTED);
         return;
     }
 
     let mut groups: Vec<(String, Vec<&Device>)> = Vec::new();
+    let mut assigned = std::collections::HashSet::new();
     if let Ok(networks) = scanner::parse_networks(network_input) {
         for network in networks {
             let members: Vec<&Device> = devices.iter()
-                .filter(|device| network.contains(&device.ip))
+                .filter(|device| network.contains(&device.ip) && assigned.insert(device.ip))
                 .collect();
             if !members.is_empty() {
                 groups.push((network.to_string(), members));
             }
         }
     }
+    let remaining: Vec<&Device> = devices.iter()
+        .filter(|device| !assigned.contains(&device.ip)).collect();
+    if !remaining.is_empty() {
+        groups.push(("Other discovered devices".to_string(), remaining));
+    }
     if groups.is_empty() {
         groups.push(("Discovered devices".to_string(), devices.iter().collect()));
     }
 
-    let width = ui.available_width().max(640.0);
-    let columns = ((width - 250.0) / 190.0).floor().max(1.0) as usize;
-    let mut group_layout = Vec::new();
-    let mut total_height = 18.0;
+    let width = ui.available_width().max(420.0);
+    let columns = ((width - 28.0) / 246.0).floor().max(1.0) as usize;
+    let card_width = ((width - 28.0 - (columns.saturating_sub(1) as f32 * 12.0)) / columns as f32).max(210.0);
+    let card_height = 78.0_f32;
+    let group_gap = 14.0_f32;
+    let mut total_height = 8.0_f32;
+    let mut layouts = Vec::new();
     for (label, members) in groups {
         let rows = members.len().div_ceil(columns);
-        let height = 54.0 + rows as f32 * 62.0;
-        group_layout.push((label, members, total_height, height));
-        total_height += height + 14.0;
+        let height = 42.0 + rows as f32 * (card_height + 10.0) + 12.0;
+        layouts.push((label, members, total_height, height));
+        total_height += height + group_gap;
     }
 
-    let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, total_height.max(150.0)), egui::Sense::hover());
+    let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, total_height), egui::Sense::hover());
     let painter = ui.painter_at(canvas);
-    painter.rect_filled(canvas, egui::CornerRadius::same(10), egui::Color32::from_rgb(9, 16, 26));
+    painter.rect_filled(canvas, egui::CornerRadius::same(12), egui::Color32::from_rgb(9, 15, 24));
 
-    for (label, members, top, group_height) in group_layout {
+    for (label, members, top, group_height) in layouts {
         let group_rect = egui::Rect::from_min_size(
-            egui::pos2(canvas.left() + 12.0, canvas.top() + top),
-            egui::vec2(205.0, group_height - 8.0),
+            egui::pos2(canvas.left() + 8.0, canvas.top() + top),
+            egui::vec2(width - 16.0, group_height - 6.0),
         );
-        painter.rect_filled(group_rect, egui::CornerRadius::same(8), egui::Color32::from_rgb(20, 65, 78));
-        painter.rect_stroke(group_rect, egui::CornerRadius::same(8),
-            egui::Stroke::new(1.2, CYAN), egui::StrokeKind::Inside);
-        painter.text(group_rect.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
-            label, egui::FontId::proportional(12.0), WHITE);
-        painter.text(group_rect.center() + egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
-            format!("{} discovered", members.len()), egui::FontId::proportional(10.0), CYAN);
+        painter.rect_filled(group_rect, egui::CornerRadius::same(10), egui::Color32::from_rgb(16, 27, 39));
+        painter.rect_stroke(group_rect, egui::CornerRadius::same(10),
+            egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+
+        let header = egui::Rect::from_min_size(group_rect.min + egui::vec2(12.0, 9.0),
+            egui::vec2((group_rect.width() - 24.0).max(100.0), 24.0));
+        painter.circle_filled(header.left_center() + egui::vec2(5.0, 0.0), 4.0, CYAN);
+        painter.text(header.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER,
+            label, egui::FontId::proportional(12.5), WHITE);
+        painter.text(header.right_center(), egui::Align2::RIGHT_CENTER,
+            format!("{} HOST{}", members.len(), if members.len() == 1 { "" } else { "S" }),
+            egui::FontId::proportional(9.5), CYAN);
 
         for (index, device) in members.iter().enumerate() {
             let col = index % columns;
             let row = index / columns;
-            let x = canvas.left() + 238.0 + col as f32 * 190.0;
-            let y = canvas.top() + top + 7.0 + row as f32 * 62.0;
-            let node = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(178.0, 52.0));
-            painter.line_segment(
-                [egui::pos2(group_rect.right(), node.center().y), node.left_center()],
-                egui::Stroke::new(1.0, egui::Color32::from_rgb(43, 105, 125)),
-            );
-            painter.rect_filled(node, egui::CornerRadius::same(7), PANEL_ALT);
-            painter.rect_stroke(node, egui::CornerRadius::same(7),
-                egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
-            let title = device.hostname.as_deref().filter(|name| !name.is_empty())
-                .unwrap_or_else(|| "");
-            painter.text(node.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP,
-                if title.is_empty() { device.ip.to_string() } else { title.to_string() },
-                egui::FontId::proportional(10.5), WHITE);
-            let detail = device.mac_address.as_deref()
-                .or_else(|| device.manufacturer.as_deref())
-                .unwrap_or_else(|| if device.open_ports.is_empty() { "Host detected" } else { "TCP services detected" });
-            painter.text(node.left_bottom() + egui::vec2(8.0, -7.0), egui::Align2::LEFT_BOTTOM,
-                format!("{}  •  {}", device.ip, detail),
-                egui::FontId::proportional(8.5), MUTED);
+            let x = group_rect.left() + 12.0 + col as f32 * (card_width + 12.0);
+            let y = group_rect.top() + 42.0 + row as f32 * (card_height + 10.0);
+            let node = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(card_width, card_height));
+            painter.rect_filled(node, egui::CornerRadius::same(8), PANEL_ALT);
+            painter.rect_stroke(node, egui::CornerRadius::same(8),
+                egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 67, 83)), egui::StrokeKind::Inside);
+            painter.rect_filled(
+                egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
+                egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, CYAN);
+
+            let hostname = device.hostname.as_deref().filter(|name| !name.trim().is_empty())
+                .unwrap_or("Unknown device");
+            painter.text(node.left_top() + egui::vec2(12.0, 10.0), egui::Align2::LEFT_TOP,
+                hostname, egui::FontId::proportional(12.0), WHITE);
+            painter.text(node.left_top() + egui::vec2(12.0, 31.0), egui::Align2::LEFT_TOP,
+                device.ip.to_string(), egui::FontId::monospace(10.5), CYAN);
+
+            let identity = device.mac_address.as_deref()
+                .or(device.manufacturer.as_deref()).unwrap_or("Identity unavailable");
+            painter.text(node.left_bottom() + egui::vec2(12.0, -8.0), egui::Align2::LEFT_BOTTOM,
+                identity, egui::FontId::proportional(9.0), MUTED);
+
+            let services = if device.open_ports.is_empty() {
+                "No open TCP ports detected".to_string()
+            } else {
+                format!("{} TCP service{}", device.open_ports.len(), if device.open_ports.len() == 1 { "" } else { "s" })
+            };
+            painter.text(node.right_bottom() + egui::vec2(-10.0, -8.0), egui::Align2::RIGHT_BOTTOM,
+                services, egui::FontId::proportional(8.5), MUTED);
         }
     }
 }
