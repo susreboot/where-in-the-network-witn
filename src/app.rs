@@ -100,6 +100,10 @@ impl WitnApp {
                             device.mac_address = update.mac_address;
                             device.manufacturer = update.manufacturer;
                         }
+                    } else {
+                        // A neighbor-cache entry is evidence that a local host
+                        // was seen even when it rejected every checked TCP port.
+                        self.devices.push(update);
                     }
                 }
                 ScanEvent::Finished => {
@@ -319,7 +323,7 @@ impl eframe::App for WitnApp {
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
                                 .monospace().size(11.0));
                             ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
-                            ui.label(device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "));
+                            ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                             ui.label(device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "—".into()));
                             ui.end_row();
                         }
