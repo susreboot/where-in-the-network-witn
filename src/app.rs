@@ -159,6 +159,10 @@ impl WitnApp {
                             device.mac_address = update.mac_address;
                             device.manufacturer = update.manufacturer;
                         }
+                        if device.hostname.is_none() && update.hostname.is_some() {
+                            device.hostname = update.hostname;
+                            device.hostname_source = update.hostname_source;
+                        }
                     } else {
                         // A neighbor-cache entry is evidence that a local host
                         // was seen even when it rejected every checked TCP port.
@@ -691,7 +695,7 @@ impl eframe::App for WitnApp {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
-                        for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE DURATION"] {
+                        for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE DURATION"] {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
                         }
                         ui.end_row();
@@ -700,6 +704,7 @@ impl eframe::App for WitnApp {
                         for device in sorted {
                             ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(CYAN));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
+                            ui.label(device.hostname_source.as_deref().unwrap_or("—"));
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
                                 .monospace().size(11.0));
                             ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
