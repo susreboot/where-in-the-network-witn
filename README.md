@@ -135,7 +135,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [ ] Review spacing and typography consistency across every workspace.
 - [x] Add Ctrl+1 through Ctrl+5 shortcuts for Overview, NOC, Scan History, Help / About, and Settings.
 - [x] Make the workspace sidebar user-resizable and use consistent compact central workspace padding.
-- [ ] Improve topology readability and distinguish observed facts from inferred grouping.
+- [x] Clarify topology evidence with a scan-range grouping label, observation legend, and distinct device evidence markers.
 - [ ] Add history retention and deletion controls.
 
 ### Stage 3 — Expand native discovery
@@ -160,6 +160,12 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [ ] Windows installer, application branding, and signed release workflow.
 
 **Development rule:** finish and verify the simple core workflows before expanding into complex integrations or monitoring. Discovery remains read-only and limited to networks the operator is authorized to assess.
+
+## Topology evidence and interpretation
+
+The scan-derived inventory map is a **scan-range view**, not a physical network diagram. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, a MAC address found in the local neighbor cache, and an IP address observed without either of those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
+
+The SNMP view's LLDP neighborhood is different: its neighbor entries are reported by the queried device through LLDP-MIB. A displayed line means that device reported the neighbor; it does not establish that the neighbor reported the reverse relationship. Reciprocal LLDP validation and broader multi-device topology remain planned work. Missing LLDP entries do not prove that no physical connection exists.
 
 ## Device classification and observation status
 
