@@ -226,7 +226,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::multiline(&mut self.network)
-                        .hint_text("One target per line, e.g. 192.168.1.0/24\\n192.168.20.0/24")
+                        .hint_text("One target per line, e.g. 192.168.1.0/24")
                         .desired_width(390.0)
                         .desired_rows(3));
                     let button = egui::Button::new(
