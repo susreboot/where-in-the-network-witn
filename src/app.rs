@@ -533,6 +533,20 @@ impl WitnApp {
         }
     }
 
+    fn metric_with_icon(ui: &mut egui::Ui, icon: u8, label: &str, value: String, note: impl Into<String>) {
+        egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+            .corner_radius(egui::CornerRadius::same(10)).inner_margin(16.0)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    draw_icon(ui, icon, cyan());
+                    ui.label(egui::RichText::new(label.to_uppercase()).size(10.0).strong().color(muted()));
+                });
+                ui.add_space(7.0);
+                ui.label(egui::RichText::new(value).size(27.0).strong().color(white()));
+                ui.label(egui::RichText::new(note.into()).size(11.0).color(muted()));
+            });
+    }
+
     fn metric(ui: &mut egui::Ui, label: &str, value: String, note: impl Into<String>) {
         egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
             .corner_radius(egui::CornerRadius::same(10)).inner_margin(16.0)
@@ -674,6 +688,11 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             painter.rect_filled(
                 egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
                 egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, evidence_color);
+            let icon_center = node.right_top() + egui::vec2(-18.0, 18.0);
+            painter.circle_stroke(icon_center, 6.0, egui::Stroke::new(1.4, evidence_color));
+            painter.circle_filled(icon_center, 2.0, evidence_color);
+            painter.line_segment([icon_center + egui::vec2(-9.0, 0.0), icon_center + egui::vec2(-6.0, 0.0)], egui::Stroke::new(1.2, evidence_color));
+            painter.line_segment([icon_center + egui::vec2(6.0, 0.0), icon_center + egui::vec2(9.0, 0.0)], egui::Stroke::new(1.2, evidence_color));
 
             let hostname = device.hostname.as_deref().filter(|name| !name.trim().is_empty())
                 .unwrap_or("Unknown device");
@@ -1226,20 +1245,32 @@ impl eframe::App for WitnApp {
                 }
             } else if self.noc_open {
                 ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        workspace_heading(ui, "Network Operations Center", "A live operational view of discovered network assets.");
+                    ui.horizontal(|ui| {
+                        draw_icon(ui, 0, cyan());
+                        ui.vertical(|ui| {
+                            workspace_heading(ui, "Network Operations Center", "A live operational view of discovered network assets.");
+                        });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Export NOC report CSV").clicked() {
+                            let status = if self.scanning { "In progress" } else if self.completed { "Completed" } else { "Awaiting scan" };
+                            let contents = crate::history::export_noc_csv(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
+                            match save_csv_file("witn-noc-report.csv", &contents) {
+                                Ok(Some(path)) => self.notice = Some(format!("NOC report exported to {}", path.display())),
+                                Ok(None) => {},
+                                Err(message) => self.error = Some(message),
+                            }
+                        }
                         ui.label(egui::RichText::new(if self.scanning { "SCAN IN PROGRESS" } else if self.completed { "SCAN COMPLETE" } else { "AWAITING SCAN" })
                             .size(10.0).strong().color(if self.scanning { cyan() } else { green() }));
                     });
                 });
                 ui.add_space(18.0);
                 ui.columns(3, |columns| {
-                    Self::metric(&mut columns[0], "Discovered devices", self.devices.len().to_string(), "Visible to current scan");
-                    Self::metric(&mut columns[1], "Scan progress", format!("{}/{}", self.checked, self.total), "Addresses checked");
+                    Self::metric_with_icon(&mut columns[0], 0, "Discovered devices", self.devices.len().to_string(), "Visible to current scan");
+                    Self::metric_with_icon(&mut columns[1], 2, "Scan progress", format!("{}/{}", self.checked, self.total), "Addresses checked");
                     let identified = self.devices.iter().filter(|device| device.mac_address.is_some()).count();
-                    Self::metric(&mut columns[2], "MAC identified", identified.to_string(), "Local neighbor-cache matches");
+                    Self::metric_with_icon(&mut columns[2], 3, "MAC identified", identified.to_string(), "Local neighbor-cache matches");
                 });
                 ui.add_space(18.0);
                 egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
@@ -1247,7 +1278,11 @@ impl eframe::App for WitnApp {
                         draw_discovered_topology(ui, &self.devices, &self.network, self.gateway_ip);
                     });
                 ui.add_space(18.0);
-                ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(cyan()));
+                ui.horizontal(|ui| {
+                    draw_icon(ui, 1, cyan());
+                    ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(cyan()));
+                    ui.label(egui::RichText::new(format!("{} records", self.devices.len())).size(10.0).color(muted()));
+                });
                 egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
