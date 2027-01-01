@@ -205,83 +205,32 @@ fn html_escape(value: &str) -> String {
         .replace('"', "&quot;").replace('\'', "&#39;")
 }
 
-fn noc_report_lines(
-    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
-    checked: usize, total: usize, status: &str,
-) -> Vec<String> {
-    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
-    let mut lines = vec![
-        "WITN - NETWORK OPERATIONS CENTER".to_string(),
-        format!("Generated: {}", chrono::Utc::now().to_rfc3339()),
-        format!("Scan status: {status}"),
-        format!("Target ranges: {targets}"),
-        format!("Addresses checked: {checked} / {total}"),
-        format!("Default gateway: {}", gateway.map(|ip| ip.to_string()).unwrap_or_else(|| "Unavailable".into())),
-        format!("Discovered devices: {}    MAC identified: {identified}", devices.len()),
-        String::new(),
-        "NETWORK ASSET INVENTORY".to_string(),
-        "IP | Hostname | MAC | Manufacturer | TCP ports | OS | TCP ms | ICMP ms".to_string(),
-        "-".repeat(110),
-    ];
-    for device in devices {
-        lines.push(format!(
-            "{} | {} | {} | {} | {} | {} | {} | {}",
-            device.ip,
-            device.hostname.as_deref().unwrap_or("-"),
-            device.mac_address.as_deref().unwrap_or("-"),
-            device.manufacturer.as_deref().unwrap_or("-"),
-            if device.open_ports.is_empty() { "-".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
-            device.os_fingerprint.as_deref().unwrap_or("-"),
-            device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
-            device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
-        ));
+fn report_map_groups<'a>(devices: &'a [Device], targets: &str) -> Vec<(String, Vec<&'a Device>)> {
+    let mut groups: Vec<(String, Vec<&Device>)> = Vec::new();
+    let mut assigned = std::collections::HashSet::new();
+    for entry in targets.split(|ch: char| ch == '\n' || ch == ',' || ch == ';').map(str::trim).filter(|v| !v.is_empty()) {
+        if let Ok(network) = entry.parse::<ipnet::Ipv4Net>() {
+            let members: Vec<&Device> = devices.iter()
+                .filter(|device| network.contains(&device.ip) && assigned.insert(device.ip))
+                .collect();
+            if !members.is_empty() { groups.push((network.to_string(), members)); }
+        } else if let Ok(ip) = entry.parse::<std::net::Ipv4Addr>() {
+            let members: Vec<&Device> = devices.iter()
+                .filter(|device| device.ip == ip && assigned.insert(device.ip)).collect();
+            if !members.is_empty() { groups.push((format!("{ip}/32"), members)); }
+        }
     }
-    if devices.is_empty() { lines.push("No devices were discovered in this scan.".into()); }
-    lines
+    let remaining: Vec<&Device> = devices.iter().filter(|device| !assigned.contains(&device.ip)).collect();
+    if !remaining.is_empty() { groups.push(("Other discovered devices".into(), remaining)); }
+    if groups.is_empty() && !devices.is_empty() {
+        groups.push(("Discovered devices".into(), devices.iter().collect()));
+    }
+    groups
 }
 
-pub fn export_noc_html(
-    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
-    checked: usize, total: usize, status: &str,
-) -> String {
-    let generated = chrono::Utc::now().to_rfc3339();
-    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
-    let mut rows = String::new();
-    for device in devices {
-        rows.push_str(&format!(
-            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
-            html_escape(&device.ip.to_string()),
-            html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
-            html_escape(device.mac_address.as_deref().unwrap_or("Unavailable")),
-            html_escape(device.manufacturer.as_deref().unwrap_or("Unknown")),
-            html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
-            html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
-            device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
-            device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
-        ));
-    }
-    if rows.is_empty() { rows.push_str("<tr><td colspan=\"8\">No devices were discovered in this scan.</td></tr>"); }
-    format!(r#"<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>WITN NOC Report</title><style>
-:root{{color-scheme:light;--ink:#17212b;--muted:#526273;--line:#d7e0e8;--accent:#087f8c;}}
-*{{box-sizing:border-box}}body{{font:14px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);margin:32px;background:#f4f7f9}}
-main{{max-width:1400px;margin:auto;background:white;padding:32px;border:1px solid var(--line);border-radius:12px}}
-header{{border-bottom:3px solid var(--accent);padding-bottom:18px;margin-bottom:24px}}h1{{margin:0;font-size:26px}}.sub{{color:var(--muted);margin-top:6px}}
-.metrics{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}}
-.metric{{border:1px solid var(--line);border-radius:8px;padding:14px}}.metric strong{{display:block;font-size:22px;color:var(--accent)}}
-table{{width:100%;border-collapse:collapse;font-size:12px}}th,td{{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}}
-th{{background:#eaf2f5;color:#263b49;position:sticky;top:0}}.table-wrap{{overflow-x:auto}}footer{{margin-top:24px;color:var(--muted);font-size:11px}}
-@media print{{body{{margin:0;background:white}}main{{max-width:none;border:0;border-radius:0;padding:12mm}}.metrics{{break-inside:avoid}}tr{{break-inside:avoid}}thead{{display:table-header-group}}}}
-</style></head><body><main><header><h1>WITN | Network Operations Center</h1><div class="sub">Know what's connected. Generated {generated}</div></header>
-<div class="metrics"><div class="metric"><strong>{devices}</strong>Discovered devices</div><div class="metric"><strong>{checked} / {total}</strong>Addresses checked</div><div class="metric"><strong>{identified}</strong>MAC identified</div></div>
-<p><b>Scan status:</b> {status}<br><b>Target ranges:</b> {targets}<br><b>Default gateway:</b> {gateway}</p>
-<h2>Network asset inventory</h2><div class="table-wrap"><table><thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>Open TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th></tr></thead><tbody>{rows}</tbody></table></div>
-<footer>WITN report contains scan observations, not a guarantee of device health or verified physical topology. Only scan networks you are authorized to assess.</footer></main></body></html>"#,
-        generated=html_escape(&generated), devices=devices.len(), checked=checked, total=total,
-        identified=identified, status=html_escape(status), targets=html_escape(targets),
-        gateway=html_escape(&gateway.map(|ip| ip.to_string()).unwrap_or_else(|| "Unavailable".into())),
-        rows=rows)
+fn html_escape(value: &str) -> String {
+    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        .replace('"', "&quot;").replace('\'', "&#39;")
 }
 
 fn pdf_escape(value: &str) -> String {
@@ -292,32 +241,239 @@ fn pdf_escape(value: &str) -> String {
     }).collect()
 }
 
+pub fn export_noc_html(
+    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
+    checked: usize, total: usize, status: &str,
+) -> String {
+    let generated = chrono::Utc::now().format("%Y-%m-%d %H:%M UTC").to_string();
+    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
+    let gateway_text = gateway.map(|ip| ip.to_string()).unwrap_or_else(|| "Unavailable".into());
+    let groups = report_map_groups(devices, targets);
+    let mut map_sections = String::new();
+    for (range, members) in &groups {
+        map_sections.push_str(&format!(
+            "<section class=\"range\"><div class=\"range-head\"><strong>{}</strong><span>{} HOST{}</span></div><div class=\"nodes\">",
+            html_escape(range), members.len(), if members.len() == 1 { "" } else { "S" }
+        ));
+        for device in members {
+            let evidence = if !device.open_ports.is_empty() { ("TCP response", "tcp") }
+                else if device.icmp_response_ms.is_some() { ("ICMP reply", "icmp") }
+                else if device.mac_address.is_some() { ("MAC observed", "mac") }
+                else { ("IP observed", "ip") };
+            map_sections.push_str(&format!(
+                "<article class=\"node\"><div class=\"node-top\"><span class=\"dot {}\"></span><strong>{}</strong></div><div class=\"ip\">{}</div><div class=\"node-meta\">{} · {}</div><div class=\"node-foot\"><span>{}</span><span>{}</span></div></article>",
+                evidence.1,
+                html_escape(device.hostname.as_deref().filter(|v| !v.trim().is_empty()).unwrap_or("Unknown device")),
+                device.ip,
+                html_escape(device.manufacturer.as_deref().unwrap_or("Manufacturer unknown")),
+                html_escape(device.mac_address.as_deref().unwrap_or("MAC unavailable")),
+                evidence.0,
+                if device.open_ports.is_empty() { "No TCP ports".into() } else { format!("TCP {}", device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")) }
+            ));
+        }
+        map_sections.push_str("</div></section>");
+    }
+    if map_sections.is_empty() {
+        map_sections.push_str("<div class=\"empty\">No devices were discovered in this scan.</div>");
+    }
+
+    let mut rows = String::new();
+    for device in devices {
+        rows.push_str(&format!(
+            "<tr><td class=\"mono\">{}</td><td>{}</td><td class=\"mono\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            device.ip,
+            html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
+            html_escape(device.mac_address.as_deref().unwrap_or("—")),
+            html_escape(device.manufacturer.as_deref().unwrap_or("Unknown")),
+            html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
+            html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
+            device.response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
+            device.icmp_response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into())
+        ));
+    }
+    if rows.is_empty() { rows.push_str("<tr><td colspan=\"8\" class=\"empty\">No devices were discovered.</td></tr>"); }
+
+    format!(r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WITN | Network Operations Report</title><style>
+:root{{--ink:#172433;--muted:#627386;--line:#dce4eb;--paper:#fff;--canvas:#eef2f6;--navy:#102438;--teal:#087f8c;}}
+*{{box-sizing:border-box}}body{{margin:0;background:var(--canvas);color:var(--ink);font:13px/1.5 "Segoe UI",Arial,sans-serif}}
+.toolbar{{position:sticky;top:0;z-index:5;background:#102438;color:#fff;padding:10px max(24px,calc((100% - 1180px)/2));display:flex;justify-content:space-between;align-items:center}}
+.toolbar button{{border:0;border-radius:6px;padding:8px 14px;background:#19b6b1;color:#062b34;font-weight:700;cursor:pointer}}
+main{{max-width:1180px;margin:28px auto;background:var(--paper);box-shadow:0 8px 32px #1d344018}}
+.cover{{padding:42px 48px 34px;background:linear-gradient(120deg,#102438,#17465a);color:#fff}}
+.brand{{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#8ee3df;font-weight:700}}
+h1{{font-size:30px;line-height:1.15;margin:12px 0 8px;letter-spacing:-.5px}}.subtitle{{color:#c4d5df;font-size:14px}}
+.cover-meta{{display:flex;gap:28px;flex-wrap:wrap;margin-top:30px;color:#d8e5eb;font-size:12px}}.cover-meta b{{color:#fff}}
+.content{{padding:30px 48px 42px}}.section-kicker{{font-size:10px;letter-spacing:1.6px;color:var(--teal);font-weight:800;text-transform:uppercase}}
+h2{{font-size:19px;margin:4px 0 18px}}.metrics{{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0 24px}}
+.metric{{border:1px solid var(--line);border-radius:9px;padding:15px 16px;background:#fbfcfd}}.metric strong{{display:block;font-size:26px;line-height:1.2;color:#087f8c}}.metric span{{color:var(--muted);font-size:11px}}
+.details{{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}}
+.detail{{padding:7px 0;min-width:0}}.detail label{{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.8px}}.detail strong{{display:block;overflow-wrap:anywhere;font-size:12px}}
+.legend{{display:flex;gap:18px;flex-wrap:wrap;margin:20px 0;color:var(--muted);font-size:11px}}.legend i,.dot{{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}}
+.tcp{{background:#159b67}}.icmp{{background:#d38a22}}.mac{{background:#078fbd}}.ip{{background:#8794a3}}
+.page-break{{break-before:page;page-break-before:always}}.map-page,.inventory-page{{padding:38px 44px 42px;min-height:95vh}}
+.page-heading{{display:flex;justify-content:space-between;align-items:end;border-bottom:2px solid var(--teal);padding-bottom:14px;margin-bottom:20px;gap:18px}}
+.page-heading h2{{font-size:22px;margin:4px 0 0}}.page-heading p{{color:var(--muted);font-size:11px;margin:0;text-align:right}}
+.range{{border:1px solid var(--line);border-radius:9px;margin:0 0 16px;overflow:hidden;break-inside:avoid}}
+.range-head{{background:#edf4f6;padding:10px 14px;display:flex;justify-content:space-between;color:#183b4b;font-size:12px}}
+.range-head span{{font-size:10px;color:var(--teal);font-weight:800;letter-spacing:.8px}}
+.nodes{{padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
+.node{{border:1px solid var(--line);border-radius:7px;padding:11px;min-width:0;background:#fff;break-inside:avoid}}
+.node-top{{display:flex;align-items:center;gap:6px;font-size:12px}}.node-top strong{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.node .dot{{width:9px;height:9px;flex:none;margin:0}}.node .ip{{font:12px Consolas,monospace;color:#087f8c;margin:5px 0}}
+.node-meta{{font-size:10px;color:var(--muted);overflow-wrap:anywhere;min-height:28px}}
+.node-foot{{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #edf1f4;margin-top:8px;padding-top:7px;font-size:9px;color:#526273}}
+.inventory-page table{{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}}
+th{{background:#eaf1f5;color:#294354;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:.5px;padding:9px 7px}}
+td{{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}}
+tbody tr:nth-child(even){{background:#f8fafb}}.mono{{font-family:Consolas,monospace}}.empty{{color:var(--muted);text-align:center;padding:24px}}
+footer{{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;color:var(--muted);font-size:10px}}
+@media(max-width:760px){{main{{margin:0}}.cover,.content,.map-page,.inventory-page{{padding:24px}}.metrics{{grid-template-columns:repeat(2,1fr)}}.nodes{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+@media print{{@page{{size:landscape;margin:12mm}}body{{background:#fff}}.toolbar{{display:none}}main{{max-width:none;margin:0;box-shadow:none}}.cover{{print-color-adjust:exact;-webkit-print-color-adjust:exact}}.metric,.range-head,th{{print-color-adjust:exact;-webkit-print-color-adjust:exact}}.content,.map-page,.inventory-page{{padding:8mm}}.map-page{{break-before:page;page-break-before:always}}.inventory-page{{break-before:page;page-break-before:always}}.range,.node,tr{{break-inside:avoid;page-break-inside:avoid}}thead{{display:table-header-group}}}}
+</style></head><body>
+<div class="toolbar"><strong>WITN · Network Operations Report</strong><button onclick="window.print()">Print / Save as PDF</button></div>
+<main>
+<section class="cover"><div class="brand">WITN · Know what's connected</div><h1>Network Operations Report</h1><div class="subtitle">A concise record of network discovery observations</div>
+<div class="cover-meta"><span>Generated <b>{generated}</b></span><span>Scan status <b>{status}</b></span><span>Report type <b>Discovery summary</b></span></div></section>
+<section class="content"><div class="section-kicker">01 / Executive summary</div><h2>Network overview</h2>
+<div class="metrics"><div class="metric"><strong>{devices}</strong><span>Discovered devices</span></div><div class="metric"><strong>{checked} / {total}</strong><span>Addresses checked</span></div><div class="metric"><strong>{identified}</strong><span>MAC addresses observed</span></div><div class="metric"><strong>{gateway_count}</strong><span>Default gateway detected</span></div></div>
+<div class="details"><div class="detail"><label>Scan status</label><strong>{status}</strong></div><div class="detail"><label>Default gateway</label><strong>{gateway}</strong></div><div class="detail"><label>Target ranges</label><strong>{targets}</strong></div><div class="detail"><label>Observation scope</label><strong>TCP, optional ICMP, local neighbor cache</strong></div></div>
+<div class="legend"><span><i class="tcp"></i>TCP response</span><span><i class="icmp"></i>ICMP reply</span><span><i class="mac"></i>MAC observed</span><span><i class="ip"></i>IP observed only</span></div>
+<footer>WITN reports best-effort observations. Scan-range grouping is inferred from the target ranges and does not represent verified physical links. A missing response does not establish that a device is offline. Only scan networks you are authorized to assess.</footer></section>
+<section class="map-page page-break"><div class="page-heading"><div><div class="section-kicker">02 / Scan topology listing</div><h2>Scan-range inventory map</h2></div><p>{devices} devices · {groups_count} scan group(s)<br>Groups reflect supplied target ranges, not physical links.</p></div>{map_sections}
+<footer>Evidence markers describe the strongest available observation for each endpoint. Default gateway information is taken from the workstation's active IPv4 routing table; it is not a discovered switch connection.</footer></section>
+<section class="inventory-page page-break"><div class="page-heading"><div><div class="section-kicker">03 / Asset register</div><h2>Network asset inventory</h2></div><p>{devices} records<br>Sorted in scan result order</p></div>
+<table><colgroup><col style="width:12%"><col style="width:16%"><col style="width:16%"><col style="width:14%"><col style="width:10%"><col style="width:18%"><col style="width:7%"><col style="width:7%"></colgroup>
+<thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th></tr></thead><tbody>{rows}</tbody></table>
+<footer>Response times are measured by the corresponding probe and are not service-health measurements. OS fingerprints are estimates when supplied by Nmap.</footer></section>
+</main></body></html>"#,
+        generated=html_escape(&generated), status=html_escape(status), devices=devices.len(),
+        checked=checked, total=total, identified=identified, gateway_count=if gateway.is_some() { 1 } else { 0 },
+        gateway=html_escape(&gateway_text), targets=html_escape(targets), groups_count=groups.len(),
+        map_sections=map_sections, rows=rows)
+}
+
 pub fn export_noc_pdf(
     devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
     checked: usize, total: usize, status: &str,
 ) -> Vec<u8> {
-    let lines = noc_report_lines(devices, targets, gateway, checked, total, status);
-    let pages: Vec<Vec<String>> = lines.chunks(58).map(|chunk| chunk.to_vec()).collect();
+    // Landscape report pages: executive summary, dedicated scan-range map,
+    // then paginated asset register. The map is always its own page.
+    const W: f32 = 842.0;
+    const H: f32 = 595.0;
+    let mut pages: Vec<Vec<(f32, f32, f32, String, (u8,u8,u8))>> = Vec::new();
+    let mut summary = Vec::new();
+    let mut add = |items: &mut Vec<(f32,f32,f32,String,(u8,u8,u8))>, x:f32,y:f32,size:f32,text:String,color:(u8,u8,u8)| {
+        items.push((x,y,size,text,color));
+    };
+    add(&mut summary, 42.0, 545.0, 9.0, "WITN  /  KNOW WHAT'S CONNECTED".into(), (8,127,140));
+    add(&mut summary, 42.0, 505.0, 25.0, "Network Operations Report".into(), (20,39,55));
+    add(&mut summary, 42.0, 484.0, 10.0, format!("Generated {}   |   Status: {}", chrono::Utc::now().format("%Y-%m-%d %H:%M UTC"), status), (90,108,124));
+    add(&mut summary, 42.0, 435.0, 10.0, "EXECUTIVE SUMMARY".into(), (8,127,140));
+    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
+    let metrics = [
+        (42.0, format!("{}", devices.len()), "DISCOVERED DEVICES"),
+        (235.0, format!("{checked} / {total}"), "ADDRESSES CHECKED"),
+        (428.0, format!("{identified}"), "MAC OBSERVED"),
+        (621.0, if gateway.is_some() { "Detected".into() } else { "Unavailable".into() }, "DEFAULT GATEWAY"),
+    ];
+    for (x, value, label) in metrics {
+        add(&mut summary, x, 390.0, 23.0, value, (8,127,140));
+        add(&mut summary, x, 370.0, 8.0, label.into(), (90,108,124));
+    }
+    add(&mut summary, 42.0, 325.0, 9.0, "SCAN DETAILS".into(), (8,127,140));
+    add(&mut summary, 42.0, 300.0, 10.0, format!("Target ranges: {}", targets), (35,52,67));
+    add(&mut summary, 42.0, 278.0, 10.0, format!("Default gateway: {}", gateway.map(|v| v.to_string()).unwrap_or_else(|| "Unavailable".into())), (35,52,67));
+    add(&mut summary, 42.0, 230.0, 9.0, "EVIDENCE LEGEND".into(), (8,127,140));
+    for (i, label) in ["TCP port responded", "ICMP echo replied", "MAC in neighbor cache", "IP observed only"].iter().enumerate() {
+        add(&mut summary, 42.0 + i as f32 * 190.0, 205.0, 9.0, format!("• {label}"), (65,82,98));
+    }
+    add(&mut summary, 42.0, 105.0, 8.0, "Scan-range grouping is inferred from the target list, not verified physical topology. A missing response does not prove a device is offline.", (100,112,124));
+    add(&mut summary, 42.0, 88.0, 8.0, "Only scan networks you are authorized to assess.", (100,112,124));
+    pages.push(summary);
+
+    let mut map_page = Vec::new();
+    add(&mut map_page, 36.0, 555.0, 9.0, "WITN  /  SCAN TOPOLOGY LISTING".into(), (8,127,140));
+    add(&mut map_page, 36.0, 528.0, 19.0, "Scan-range inventory map".into(), (20,39,55));
+    add(&mut map_page, 36.0, 510.0, 8.0, "Devices are grouped by supplied CIDR ranges. These groupings are not verified physical or Layer-2 links.".into(), (90,108,124));
+    let groups = report_map_groups(devices, targets);
+    let mut y = 476.0;
+    for (range, members) in groups {
+        if y < 70.0 { break; }
+        add(&mut map_page, 36.0, y, 10.0, format!("{range}  ·  {} HOST{}", members.len(), if members.len()==1 { "" } else { "S" }), (8,127,140));
+        y -= 19.0;
+        for chunk in members.chunks(4) {
+            for (col, device) in chunk.iter().enumerate() {
+                let x = 42.0 + col as f32 * 195.0;
+                let hostname = device.hostname.as_deref().unwrap_or("Unknown device");
+                let evidence = if !device.open_ports.is_empty() { "TCP response" }
+                    else if device.icmp_response_ms.is_some() { "ICMP reply" }
+                    else if device.mac_address.is_some() { "MAC observed" } else { "IP only" };
+                add(&mut map_page, x, y, 9.0, format!("{}  {}", device.ip, hostname.chars().take(24).collect::<String>()), (30,48,64));
+                add(&mut map_page, x, y-13.0, 7.0, format!("{}  |  {}", evidence, device.mac_address.as_deref().unwrap_or("MAC unavailable")), (100,112,124));
+            }
+            y -= 38.0;
+            if y < 70.0 { break; }
+        }
+        y -= 10.0;
+    }
+    if devices.is_empty() { add(&mut map_page, 42.0, 460.0, 10.0, "No devices were discovered in this scan.".into(), (90,108,124)); }
+    add(&mut map_page, 36.0, 35.0, 7.0, format!("{} discovered devices  |  Default gateway: {}", devices.len(), gateway.map(|v| v.to_string()).unwrap_or_else(|| "Unavailable".into())), (100,112,124));
+    pages.push(map_page);
+
+    let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS"];
+    let widths = [90.0_f32, 115.0, 115.0, 105.0, 72.0, 180.0, 52.0, 52.0];
+    let mut asset_chunks: Vec<Vec<&Device>> = devices.chunks(22).map(|chunk| chunk.iter().collect()).collect();
+    if asset_chunks.is_empty() { asset_chunks.push(Vec::new()); }
+    for (page_index, chunk) in asset_chunks.iter().enumerate() {
+        let mut page = Vec::new();
+        add(&mut page, 36.0, 555.0, 9.0, "WITN  /  NETWORK ASSET REGISTER".into(), (8,127,140));
+        add(&mut page, 36.0, 529.0, 19.0, "Network asset inventory".into(), (20,39,55));
+        add(&mut page, 36.0, 511.0, 8.0, format!("{} devices  |  Page {} of {}", devices.len(), page_index+1, asset_chunks.len()), (90,108,124));
+        let mut x = 36.0;
+        for (i, header) in headers.iter().enumerate() {
+            add(&mut page, x, 480.0, 6.5, (*header).into(), (8,91,105));
+            x += widths[i];
+        }
+        let mut row_y = 460.0;
+        for device in chunk {
+            let fields = [
+                device.ip.to_string(),
+                device.hostname.as_deref().unwrap_or("Unknown").chars().take(22).collect(),
+                device.mac_address.as_deref().unwrap_or("—").to_string(),
+                device.manufacturer.as_deref().unwrap_or("Unknown").chars().take(18).collect(),
+                if device.open_ports.is_empty() { "—".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
+                device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted").chars().take(30).collect(),
+                device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
+                device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
+            ];
+            x = 36.0;
+            for (i, field) in fields.iter().enumerate() {
+                add(&mut page, x, row_y, 7.0, field.clone(), (35,52,67));
+                x += widths[i];
+            }
+            row_y -= 17.0;
+        }
+        add(&mut page, 36.0, 30.0, 7.0, "Response times are probe observations, not service-health measurements. OS fingerprints are estimates.", (100,112,124));
+        pages.push(page);
+    }
+
     let mut objects: Vec<String> = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".into(),
-        String::new(),
+        "<< /Type /Catalog /Pages 2 0 R >>".into(), String::new(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
     ];
     let mut page_ids = Vec::new();
-    for page_lines in pages {
+    for page in pages {
         let page_id = objects.len() + 1;
         let content_id = page_id + 1;
         page_ids.push(format!("{page_id} 0 R"));
-        let mut stream = String::from("BT\n/F1 8 Tf\n42 800 Td\n");
-        for (index, line) in page_lines.iter().enumerate() {
-            if index == 0 { stream.push_str("/F1 13 Tf\n"); }
-            else if index == 8 { stream.push_str("/F1 10 Tf\n"); }
-            else if index == 9 { stream.push_str("/F1 7 Tf\n"); }
-            else { stream.push_str("/F1 8 Tf\n"); }
-            stream.push_str(&format!("({}) Tj\n0 -13 Td\n", pdf_escape(line)));
+        let mut stream = String::new();
+        for (x,y,size,text,color) in page {
+            stream.push_str(&format!("BT /F1 {size:.1} Tf {} {} {} rg 1 0 0 1 {x:.1} {y:.1} Tm ({}) Tj ET\n",
+                color.0 as f32/255.0, color.1 as f32/255.0, color.2 as f32/255.0, pdf_escape(&text)));
         }
-        stream.push_str("ET");
-        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"));
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"));
         objects.push(format!("<< /Length {} >>\nstream\n{}\nendstream", stream.as_bytes().len(), stream));
     }
     objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {} >>", page_ids.join(" "), page_ids.len());
@@ -329,9 +485,7 @@ pub fn export_noc_pdf(
     }
     let xref = pdf.len();
     pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
-    for offset in offsets.iter().skip(1) {
-        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
+    for offset in offsets.iter().skip(1) { pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes()); }
     pdf.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF", objects.len() + 1).as_bytes());
     pdf
 }
