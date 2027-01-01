@@ -604,6 +604,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new("EVIDENCE").size(9.0).strong().color(muted()));
         ui.colored_label(green(), "● TCP port responded");
+        ui.colored_label(warning(), "● ICMP echo replied");
         ui.colored_label(cyan(), "● MAC in neighbor cache");
         ui.colored_label(muted(), "● IP observed only");
         ui.colored_label(warning(), "◆ Default gateway from routing table");
@@ -1287,7 +1288,7 @@ impl eframe::App for WitnApp {
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN PORTS", "SERVICE DETAILS"] {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN PORTS", "ICMP", "SERVICE DETAILS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -1301,6 +1302,7 @@ impl eframe::App for WitnApp {
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
+                                    ui.label(device.icmp_response_ms.map(|ms| format!("Yes ({ms} ms)")).unwrap_or_else(|| "No reply / not enabled".into()));
                                     ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
                                 }
