@@ -67,18 +67,18 @@ pub struct WitnApp {
 
 impl WitnApp {
     fn begin_scan(&mut self) {
-        match scanner::parse_network(&self.network) {
-            Ok(network) => {
+        match scanner::parse_networks(&self.network) {
+            Ok(networks) => {
                 let (tx, rx) = mpsc::channel();
                 self.devices.clear();
                 self.error = None;
                 self.checked = 0;
-                self.total = if network.prefix_len() == 32 { 1 } else { network.hosts().count() };
+                self.total = scanner::target_count(&networks);
                 self.selected = None;
                 self.completed = false;
                 self.scanning = true;
                 self.receiver = Some(rx);
-                scanner::start_scan(network, tx);
+                scanner::start_scan(networks, tx);
             }
             Err(message) => self.error = Some(message),
         }
@@ -225,33 +225,22 @@ impl eframe::App for WitnApp {
                     .size(10.0).color(MUTED));
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.network)
-                        .hint_text("Example: 192.168.1.0/24").desired_width(310.0));
+                    ui.add(egui::TextEdit::multiline(&mut self.network)
+                        .hint_text("One target per line, e.g. 192.168.1.0/24\\n192.168.20.0/24")
+                        .desired_width(390.0)
+                        .desired_rows(3));
                     let button = egui::Button::new(
                         egui::RichText::new(if self.scanning { "Scanning…" } else { "▶  Start scan" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
                 });
-                // Live subnet preview: parse independently so oversized ranges can
-                // still be explained before the scanner enforces its safety limit.
-                let subnet_text = self.network.trim();
-                if !subnet_text.is_empty() {
-                    let cidr_text = if subnet_text.contains('/') {
-                        subnet_text.to_string()
-                    } else {
-                        format!("{subnet_text}/32")
-                    };
-                    match cidr_text.parse::<ipnet::Ipv4Net>() {
-                        Ok(net) => {
-                            let prefix = net.prefix_len();
-                            let total_addresses = 1u64 << (32 - prefix);
-                            let host_addresses = if prefix >= 31 {
-                                total_addresses
-                            } else {
-                                total_addresses - 2
-                            };
-                            let within_limit = prefix >= 20;
+                // Preview all configured ranges and the deduplicated target count.
+                let target_text = self.network.trim();
+                if !target_text.is_empty() {
+                    match scanner::parse_networks(target_text) {
+                        Ok(networks) => {
+                            let total = scanner::target_count(&networks);
                             ui.add_space(10.0);
                             egui::Frame::new()
                                 .fill(PANEL_ALT)
@@ -259,30 +248,28 @@ impl eframe::App for WitnApp {
                                 .corner_radius(egui::CornerRadius::same(8))
                                 .inner_margin(10.0)
                                 .show(ui, |ui| {
-                                    ui.horizontal_wrapped(|ui| {
-                                        ui.label(egui::RichText::new("SUBNET PREVIEW")
-                                            .size(11.0).strong().color(CYAN));
-                                        ui.separator();
-                                        ui.label(egui::RichText::new(format!("Network: {}", net.network()))
-                                            .size(12.0).monospace().color(WHITE));
-                                        ui.label(egui::RichText::new(format!("Broadcast: {}", net.broadcast()))
-                                            .size(12.0).monospace().color(WHITE));
-                                        ui.label(egui::RichText::new(format!("Host addresses: {host_addresses}"))
-                                            .size(12.0).color(WHITE));
-                                        ui.label(egui::RichText::new(format!("Total IPs: {total_addresses}"))
-                                            .size(12.0).color(WHITE));
-                                    });
-                                    if !within_limit {
-                                        ui.add_space(4.0);
-                                        ui.label(egui::RichText::new("This range exceeds WITN's current 4,096-address scan limit.")
-                                            .size(11.0).color(egui::Color32::from_rgb(255, 183, 102)));
+                                    ui.label(egui::RichText::new(format!(
+                                        "SCAN PLAN  •  {} unique target ranges  •  {} addresses",
+                                        networks.len(), total
+                                    )).size(12.0).strong().color(CYAN));
+                                    ui.add_space(5.0);
+                                    for network in &networks {
+                                        let hosts = if network.prefix_len() == 32 {
+                                            1
+                                        } else {
+                                            network.hosts().count()
+                                        };
+                                        ui.label(egui::RichText::new(format!(
+                                            "{}  •  {} targets",
+                                            network, hosts
+                                        )).size(11.0).monospace().color(WHITE));
                                     }
                                 });
                         }
-                        Err(_) => {
+                        Err(message) => {
                             ui.add_space(5.0);
-                            ui.label(egui::RichText::new("Enter a valid IPv4 address or CIDR range to preview its subnet.")
-                                .size(11.0).color(MUTED));
+                            ui.label(egui::RichText::new(message).size(11.0)
+                                .color(egui::Color32::from_rgb(255, 183, 102)));
                         }
                     }
                 }
