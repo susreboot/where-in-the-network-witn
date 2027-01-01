@@ -23,6 +23,7 @@ The first milestone includes:
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
 - An inventory device detail panel opened by selecting an IP address, showing available identity, fingerprint, service, port, and probe observations, with copy actions for individual fields, the IP address, and the complete detail record.
+- CSV export for the currently filtered inventory and the most recent 500 saved scan-history entries, including scan metadata and per-device observations.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
 - Switchable dark and light themes with theme-aware navigation, settings surfaces, readable form fields, and high-contrast cyan/teal accents. UI status indicators use text or vector-drawn shapes rather than unsupported Unicode icon glyphs.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
@@ -66,6 +67,10 @@ Use **Save credentials securely** to store non-empty secret fields, **Load saved
 
 These settings do not yet make vendor API requests. The next integration milestone will add connection tests and read-only inventory retrieval with vendor-specific authentication, timeouts, and error handling. Non-Windows builds compile with credential-storage operations reported as unsupported. Do not treat a stored credential as proof that a vendor connection works.
 
+## CSV exports
+
+Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
+
 ## Build
 
 Install Rust 1.90 or newer (required by the SNMPv3 library), then run:
@@ -80,7 +85,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Local scan history
 
-Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%/WITN/history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Active native scans can be cancelled from the scan progress area; outstanding TCP probe tasks are stopped, devices already discovered remain in the current results, and the partial result is saved with a `Cancelled` status. Existing history databases are upgraded automatically to include scan status. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, and open TCP ports. The current snapshot captures the native scan results; later Nmap enrichment is not yet written back into an existing history record. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Historical comparison is available by selecting two saved scans (A and B). WITN compares devices by IP and reports additions, removals, and changes to hostname, MAC address, manufacturer, open TCP ports, OS fingerprint, and detected services. Deletion/retention controls and export remain planned follow-up features.
+Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%/WITN/history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Active native scans can be cancelled from the scan progress area; outstanding TCP probe tasks are stopped, devices already discovered remain in the current results, and the partial result is saved with a `Cancelled` status. Existing history databases are upgraded automatically to include scan status. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, and open TCP ports. The current snapshot captures the native scan results; later Nmap enrichment is not yet written back into an existing history record. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Historical comparison is available by selecting two saved scans (A and B). WITN compares devices by IP and reports additions, removals, and changes to hostname, MAC address, manufacturer, open TCP ports, OS fingerprint, and detected services. CSV export is available for the current filtered inventory and the most recent 500 history entries. History export includes scan metadata and one row per discovered device; empty scans retain a metadata-only row. Deletion/retention controls remain planned follow-up features.
 
 ## Development roadmap
 
@@ -94,7 +99,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Sort by IP address, hostname, manufacturer, open-port count, or response time.
 - [x] Select an inventory device to open a detail panel with hostname/source, MAC/manufacturer, OS fingerprint/confidence, open TCP ports, detected services, and probe duration.
 - [x] Copy device fields and addresses, including individual detail values and a complete device summary.
-- [ ] CSV inventory and scan-history export.
+- [x] Export the current filtered inventory and saved scan history to CSV, including scan status and device observations.
 - [ ] Basic help/about and troubleshooting.
 
 ### Stage 2 — Finish core usability and polish
