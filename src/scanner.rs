@@ -275,7 +275,7 @@ pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
     Some(vendor.to_string())
 }
 
-fn normalize_hostname(value: &str) -> Option<String> {
+pub(crate) fn normalize_hostname(value: &str) -> Option<String> {
     let name = value.trim().trim_end_matches('.').trim();
     if name.is_empty() || name.len() > 253 || name.parse::<Ipv4Addr>().is_ok()
         || name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
