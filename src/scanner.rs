@@ -203,7 +203,7 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
             dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
                 .filter(|name| !name.trim().is_empty())
         })
-    ).await.ok().and_then(Result::ok).flatten();
+    ).await.ok().and_then(|result| result.ok()).flatten();
     if let Some(name) = reverse.as_deref().and_then(normalize_hostname) {
         return (Some(name), Some("Reverse DNS (PTR)".to_string()));
     }
