@@ -1,4 +1,4 @@
-use crate::scanner::{self, Device, ScanEvent};
+use crate::{scanner::{self, Device, ScanEvent}, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
 use eframe::egui;
 use std::{
     net::Ipv4Addr,
@@ -58,6 +58,14 @@ pub struct WitnApp {
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
+    snmp_target: String,
+    snmp_username: String,
+    snmp_auth_password: String,
+    snmp_privacy_password: String,
+    snmp_receiver: Option<Receiver<Result<SnmpSystemInfo, String>>>,
+    snmp_busy: bool,
+    snmp_result: Option<SnmpSystemInfo>,
+    snmp_error: Option<String>,
     checked: usize,
     total: usize,
     error: Option<String>,
@@ -126,6 +134,45 @@ impl WitnApp {
         if self.scanning { ctx.request_repaint_after(std::time::Duration::from_millis(80)); }
     }
 
+    fn begin_snmp_probe(&mut self) {
+        let credentials = SnmpV3Credentials {
+            target: self.snmp_target.trim().to_string(),
+            username: self.snmp_username.trim().to_string(),
+            authentication_password: std::mem::take(&mut self.snmp_auth_password),
+            privacy_password: std::mem::take(&mut self.snmp_privacy_password),
+        };
+        let (tx, rx) = mpsc::channel();
+        self.snmp_result = None;
+        self.snmp_error = None;
+        self.snmp_busy = true;
+        self.snmp_receiver = Some(rx);
+        snmp_discovery::start_probe(credentials, tx);
+    }
+
+    fn poll_snmp(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = self.snmp_receiver.take() else { return };
+        match receiver.try_recv() {
+            Ok(Ok(result)) => {
+                self.snmp_result = Some(result);
+                self.snmp_busy = false;
+            }
+            Ok(Err(error)) => {
+                self.snmp_error = Some(error);
+                self.snmp_busy = false;
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                self.snmp_receiver = Some(receiver);
+                if self.snmp_busy {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                }
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.snmp_error = Some("The SNMP discovery worker stopped unexpectedly.".into());
+                self.snmp_busy = false;
+            }
+        }
+    }
+
     fn metric(ui: &mut egui::Ui, label: &str, value: String, note: impl Into<String>) {
         egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
             .corner_radius(egui::CornerRadius::same(10)).inner_margin(16.0)
@@ -141,6 +188,7 @@ impl WitnApp {
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_scan(ctx);
+        self.poll_snmp(ctx);
 
         egui::TopBottomPanel::top("topbar").frame(
             egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(24, 15))
@@ -332,6 +380,79 @@ impl eframe::App for WitnApp {
             ui.add_space(10.0);
             ui.label(egui::RichText::new("Discovery uses TCP connection checks on selected common ports. Devices that block these checks may not appear.")
                 .size(10.0).color(MUTED));
+
+            ui.add_space(22.0);
+            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("◈").size(19.0).color(CYAN));
+                    ui.label(egui::RichText::new("SNMPv3 infrastructure discovery").size(15.0).strong());
+                    ui.label(egui::RichText::new("READ ONLY").size(9.0).strong().color(GREEN));
+                });
+                ui.label(egui::RichText::new("Query a managed device for its standard system identity. Use an SNMPv3 account configured on that device.")
+                    .size(11.0).color(MUTED));
+                ui.add_space(10.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Target IP").size(11.0).color(MUTED));
+                    ui.add(egui::TextEdit::singleline(&mut self.snmp_target)
+                        .hint_text("192.168.1.1").desired_width(180.0));
+                    ui.label(egui::RichText::new("Username").size(11.0).color(MUTED));
+                    ui.add(egui::TextEdit::singleline(&mut self.snmp_username)
+                        .hint_text("SNMPv3 username").desired_width(180.0));
+                });
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("Auth passphrase").size(11.0).color(MUTED));
+                    ui.add(egui::TextEdit::singleline(&mut self.snmp_auth_password)
+                        .password(true).hint_text("Minimum 8 characters").desired_width(180.0));
+                    ui.label(egui::RichText::new("Privacy passphrase").size(11.0).color(MUTED));
+                    ui.add(egui::TextEdit::singleline(&mut self.snmp_privacy_password)
+                        .password(true).hint_text("Minimum 8 characters").desired_width(180.0));
+                });
+                ui.add_space(5.0);
+                ui.label(egui::RichText::new("Security: SNMPv3 AuthPriv  •  SHA-256  •  AES-128  •  UDP/161")
+                    .size(10.0).color(MUTED));
+                ui.horizontal(|ui| {
+                    let button = egui::Button::new(
+                        egui::RichText::new(if self.snmp_busy { "Querying device…" } else { "Query device" })
+                            .strong().color(egui::Color32::from_rgb(7, 19, 27))
+                    ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
+                    if ui.add_enabled(!self.snmp_busy, button).clicked() {
+                        self.begin_snmp_probe();
+                    }
+                    if self.snmp_busy {
+                        ui.spinner();
+                        ui.label(egui::RichText::new("Waiting for SNMP response…").size(10.0).color(MUTED));
+                    }
+                });
+                if let Some(error) = &self.snmp_error {
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(error).size(11.0)
+                        .color(egui::Color32::from_rgb(255, 139, 130)));
+                }
+                if let Some(info) = &self.snmp_result {
+                    ui.add_space(10.0);
+                    ui.separator();
+                    ui.label(egui::RichText::new(format!("DEVICE RESPONSE  •  {}", info.target))
+                        .size(10.0).strong().color(CYAN));
+                    egui::Grid::new("snmp_system_info").num_columns(2).spacing([16.0, 7.0]).show(ui, |ui| {
+                        ui.label(egui::RichText::new("System name").color(MUTED));
+                        ui.label(&info.system_name);
+                        ui.end_row();
+                        ui.label(egui::RichText::new("System description").color(MUTED));
+                        ui.label(&info.system_description);
+                        ui.end_row();
+                        ui.label(egui::RichText::new("Object identifier").color(MUTED));
+                        ui.label(egui::RichText::new(&info.object_identifier).monospace());
+                        ui.end_row();
+                        ui.label(egui::RichText::new("Uptime").color(MUTED));
+                        ui.label(&info.uptime_ticks);
+                        ui.end_row();
+                    });
+                }
+                ui.add_space(5.0);
+                ui.label(egui::RichText::new("Credentials are used for this query only and are not written to disk. This initial milestone exposes SNMP GET requests only; it does not change device configuration.")
+                    .size(10.0).color(MUTED));
+            });
         });
 
         egui::TopBottomPanel::bottom("footer").frame(egui::Frame::new().fill(PANEL)
