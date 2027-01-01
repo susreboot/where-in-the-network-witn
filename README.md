@@ -21,14 +21,14 @@ The first milestone includes:
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
-- A dark graphite interface with cyan accents.
+- A dark graphite interface with cyan accents, more deliberate dashboard spacing, and bottom breathing room on scrollable workspaces.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
 - Read-only IF-MIB interface inventory using bounded SNMP GETNEXT walks: interface description, MAC address, administrative/operational status, MTU, and reported speed.
 - Read-only Q-BRIDGE-MIB VLAN discovery: VLAN IDs/names and observed port PVID assignments.
 - Read-only LLDP-MIB neighbor discovery: remote system name/description, remote port, chassis ID, and local receiving port index.
 - A visual LLDP neighborhood view for the currently queried device, including observed local-to-remote port relationships.
-- A centralized integrations settings panel for Cisco Meraki, Juniper Mist, and HPE Aruba Central.
+- A redesigned integrations settings window with a wider, scrollable layout, side-by-side Meraki/Mist cards, a dedicated Aruba configuration card, planned connector list, and clearly separated credential-security controls.
 - Windows Credential Manager storage for Meraki API keys, Juniper Mist API tokens, and Aruba Central OAuth client credentials, with explicit save/load/delete controls.
 - Font-independent vector-drawn interface icons rendered by egui, avoiding missing Unicode icon glyphs.
 
