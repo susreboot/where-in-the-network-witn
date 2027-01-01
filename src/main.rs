@@ -1,6 +1,7 @@
 mod app;
 mod scanner;
 mod snmp_discovery;
+mod credential_store;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
