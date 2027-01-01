@@ -1830,7 +1830,8 @@ impl eframe::App for WitnApp {
             }
         }
     }
- 
+}
+
 #[cfg(test)]
 mod polish_tests {
     use super::{device_observation_status, device_type_label};
@@ -1877,4 +1878,3 @@ mod polish_tests {
     }
 }
 
-}
