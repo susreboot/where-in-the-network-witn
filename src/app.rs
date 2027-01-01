@@ -286,6 +286,8 @@ pub struct WitnApp {
     history_compare_b: Option<i64>,
     history_comparison: Option<crate::history::ScanComparison>,
     history_error: Option<String>,
+    history_retention_days: u32,
+    confirm_delete_all_history: bool,
     scan_started: Option<std::time::Instant>,
     inventory_search: String,
     inventory_port_filter: String,
@@ -797,6 +799,7 @@ impl WitnApp {
 
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.history_retention_days == 0 { self.history_retention_days = 90; }
         let shortcuts = ctx.input(|input| {
             input.modifiers.ctrl && [
                 egui::Key::Num1, egui::Key::Num2, egui::Key::Num3,
@@ -1034,6 +1037,60 @@ impl eframe::App for WitnApp {
                         }
                     });
                 });
+                ui.add_space(10.0);
+                ui.horizontal_wrapped(|ui| {
+                    let database_size = crate::history::database_size_bytes().unwrap_or(0);
+                    let size_label = if database_size >= 1024 * 1024 {
+                        format!("{:.1} MB", database_size as f64 / (1024.0 * 1024.0))
+                    } else {
+                        format!("{:.0} KB", database_size as f64 / 1024.0)
+                    };
+                    ui.label(egui::RichText::new(format!("{} saved scans  ·  Database: {}", self.history_entries.len(), size_label)).size(10.0).color(muted()));
+                    ui.separator();
+                    ui.label(egui::RichText::new("RETENTION").size(9.0).strong().color(muted()));
+                    egui::ComboBox::from_id_salt("history_retention_days")
+                        .selected_text(format!("{} days", self.history_retention_days))
+                        .show_ui(ui, |ui| {
+                            for days in [30_u32, 90, 180] {
+                                ui.selectable_value(&mut self.history_retention_days, days, format!("{days} days"));
+                            }
+                        });
+                    if ui.button("Apply retention").clicked() {
+                        match crate::history::apply_retention(self.history_retention_days) {
+                            Ok(deleted) => {
+                                self.history_error = None;
+                                self.history_entries = crate::history::list_scans().unwrap_or_default();
+                                self.history_selected = None;
+                                self.history_devices.clear();
+                                self.history_compare_a = None;
+                                self.history_compare_b = None;
+                                self.history_comparison = None;
+                                self.settings_notice = Some(format!("Retention applied. {deleted} historical scans deleted."));
+                            }
+                            Err(message) => self.history_error = Some(message),
+                        }
+                    }
+                    if self.confirm_delete_all_history {
+                        if ui.button("Confirm delete all").clicked() {
+                            match crate::history::delete_all_scans() {
+                                Ok(deleted) => {
+                                    self.history_entries.clear();
+                                    self.history_devices.clear();
+                                    self.history_selected = None;
+                                    self.history_compare_a = None;
+                                    self.history_compare_b = None;
+                                    self.history_comparison = None;
+                                    self.confirm_delete_all_history = false;
+                                    self.history_error = Some(format!("{deleted} historical scans deleted."));
+                                }
+                                Err(message) => self.history_error = Some(message),
+                            }
+                        }
+                        if ui.button("Keep history").clicked() { self.confirm_delete_all_history = false; }
+                    } else if ui.button("Delete all history").clicked() {
+                        self.confirm_delete_all_history = true;
+                    }
+                });
                 ui.add_space(14.0);
                 if let Some(message) = &self.history_error {
                     ui.colored_label(danger(), message);
@@ -1045,7 +1102,7 @@ impl eframe::App for WitnApp {
                         } else {
                             let entries = self.history_entries.clone();
                             egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
-                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "STATUS", "OPEN", "COMPARE A", "COMPARE B"] {
+                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "STATUS", "OPEN", "COMPARE A", "COMPARE B", "DELETE"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -1072,6 +1129,22 @@ impl eframe::App for WitnApp {
                                     if ui.button(if self.history_compare_b == Some(entry.id) { "B selected" } else { "Set B" }).clicked() {
                                         self.history_compare_b = Some(entry.id);
                                         self.history_comparison = None;
+                                    }
+                                    if ui.button("Delete").clicked() {
+                                        match crate::history::delete_scan(entry.id) {
+                                            Ok(()) => {
+                                                self.history_entries = crate::history::list_scans().unwrap_or_default();
+                                                if self.history_selected == Some(entry.id) {
+                                                    self.history_selected = None;
+                                                    self.history_devices.clear();
+                                                }
+                                                if self.history_compare_a == Some(entry.id) { self.history_compare_a = None; }
+                                                if self.history_compare_b == Some(entry.id) { self.history_compare_b = None; }
+                                                self.history_comparison = None;
+                                                self.history_error = None;
+                                            }
+                                            Err(message) => self.history_error = Some(message),
+                                        }
                                     }
                                     ui.end_row();
                                 }
