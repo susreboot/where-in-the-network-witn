@@ -13,6 +13,9 @@ pub struct Device {
     pub response_ms: Option<u128>,
     #[serde(default)]
     pub icmp_response_ms: Option<u128>,
+    /// UDP ports that returned a protocol-valid response; silence is inconclusive.
+    #[serde(default)]
+    pub udp_responsive_ports: Vec<u16>,
     pub os_fingerprint: Option<String>,
     pub os_accuracy: Option<u8>,
     pub services: Vec<String>,
@@ -37,6 +40,8 @@ pub struct DiscoveryRequest {
     pub tcp_ports: Vec<u16>,
     /// Whether to send one bounded ICMP echo request per target.
     pub icmp_enabled: bool,
+    /// Whether to send bounded, protocol-valid DNS and NTP discovery requests.
+    pub udp_enabled: bool,
     pub cancel: Arc<AtomicBool>,
 }
 
