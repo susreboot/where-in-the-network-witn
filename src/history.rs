@@ -125,8 +125,8 @@ pub fn load_devices(id: i64) -> Result<Vec<Device>, String> {
 
 
 fn csv_field(value: &str) -> String {
-    if value.contains([',', '"', '\\n', '\\r']) {
-        format!("\\"{}\\" ", value.replace('"', "\\"\\"").trim_end())
+    if value.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", value.replace('"', "\"\""))
     } else {
         value.to_string()
     }
@@ -152,16 +152,16 @@ fn device_csv_fields(device: &Device) -> Vec<String> {
 }
 
 pub fn export_inventory_csv(devices: &[Device]) -> String {
-    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\\n");
+    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\n");
     for device in devices {
         output.push_str(&csv_row(&device_csv_fields(device)));
-        output.push('\\n');
+        output.push('\n');
     }
     output
 }
 
 pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
-    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\\n");
+    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\n");
     for entry in entries {
         let scanned_at = chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0)
             .map(|value| value.to_rfc3339()).unwrap_or_default();
@@ -173,7 +173,7 @@ pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
             ];
             fields.extend(std::iter::repeat_n(String::new(), 10));
             output.push_str(&csv_row(&fields));
-            output.push('\\n');
+            output.push('\n');
         } else {
             for device in devices {
                 let mut fields = vec![
@@ -182,7 +182,7 @@ pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
                 ];
                 fields.extend(device_csv_fields(&device));
                 output.push_str(&csv_row(&fields));
-                output.push('\\n');
+                output.push('\n');
             }
         }
     }
@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn csv_export_quotes_fields_and_preserves_commas() {
         let value = csv_row(&["host,with,commas".into(), "say \"hello\"".into(), "plain".into()]);
-        assert_eq!(value, "\"host,with,commas\",\"say \"\"hello\"\"\" ,plain".replace("\" ,", "\","));
+        assert_eq!(value, "\"host,with,commas\",\"say \"\"hello\"\"\",plain");
     }
 
     #[test]
