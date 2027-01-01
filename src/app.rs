@@ -109,6 +109,10 @@ pub struct WitnApp {
     error: Option<String>,
     selected: Option<Ipv4Addr>,
     completed: bool,
+    settings_open: bool,
+    meraki_api_key: String,
+    meraki_organization_id: String,
+    settings_notice: Option<String>,
 }
 
 impl WitnApp {
@@ -307,6 +311,7 @@ impl eframe::App for WitnApp {
                 });
                 ui.add_space(18.0);
                 ui.separator();
+                if ui.button("Settings").clicked() { self.settings_open = !self.settings_open; }
                 ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(MUTED));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(egui::RichText::new("●  LOCAL SCAN ENGINE").size(10.0).strong().color(GREEN));
@@ -327,6 +332,10 @@ impl eframe::App for WitnApp {
                 ui.horizontal(|ui| { draw_icon(ui, 1, WHITE); ui.label(egui::RichText::new("Device discovery").size(13.0).color(WHITE)); });
                 ui.add_space(10.0);
                 ui.horizontal(|ui| { draw_icon(ui, 2, MUTED); ui.label(egui::RichText::new("Scan history").size(13.0).color(MUTED)); });
+                ui.add_space(10.0);
+                if ui.selectable_label(self.settings_open, egui::RichText::new("⚙  Settings").size(13.0).color(if self.settings_open { CYAN } else { WHITE })).clicked() {
+                    self.settings_open = !self.settings_open;
+                }
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(14.0);
@@ -618,6 +627,55 @@ impl eframe::App for WitnApp {
                     .size(10.0).color(MUTED));
             });
         });
+
+        if self.settings_open {
+            egui::Window::new("WITN Settings")
+                .open(&mut self.settings_open)
+                .default_width(620.0)
+                .min_width(520.0)
+                .resizable(true)
+                .collapsible(false)
+                .show(ctx, |ui| {
+                    ui.label(egui::RichText::new("APPLICATION SETTINGS").size(10.0).strong().color(CYAN));
+                    ui.label(egui::RichText::new("Manage integrations and connection credentials from one place.")
+                        .size(12.0).color(MUTED));
+                    ui.add_space(12.0);
+                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(egui::RichText::new("MERAKI DASHBOARD API").size(13.0).strong());
+                                ui.label(egui::RichText::new("INTEGRATION").size(9.0).strong().color(CYAN));
+                            });
+                            ui.label(egui::RichText::new("Connect WITN to your authorized Cisco Meraki Dashboard organization.")
+                                .size(11.0).color(MUTED));
+                            ui.add_space(8.0);
+                            ui.label(egui::RichText::new("API key").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.meraki_api_key)
+                                .password(true).hint_text("Enter Meraki Dashboard API key").desired_width(f32::INFINITY));
+                            ui.add_space(6.0);
+                            ui.label(egui::RichText::new("Organization ID (optional)").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.meraki_organization_id)
+                                .hint_text("Organization ID").desired_width(f32::INFINITY));
+                            ui.add_space(8.0);
+                            if ui.button("Apply for this session").clicked() {
+                                self.settings_notice = Some("Meraki settings applied in memory for this session.".into());
+                            }
+                            if let Some(notice) = &self.settings_notice {
+                                ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
+                            }
+                        });
+                    ui.add_space(10.0);
+                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
+                            ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(CYAN));
+                            ui.label(egui::RichText::new("Credentials entered here are currently held in application memory only. They are not written to disk and will be lost when WITN closes. Secure persistent storage using Windows Credential Manager or DPAPI is planned before enabling saved API credentials.")
+                                .size(10.0).color(MUTED));
+                        });
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new("Future integrations: SNMP profiles, additional network platforms, and optional API endpoints.")
+                        .size(10.0).color(MUTED));
+                });
+        }
 
         egui::TopBottomPanel::bottom("footer").frame(egui::Frame::new().fill(PANEL)
             .inner_margin(egui::Margin::symmetric(20, 8)).stroke(egui::Stroke::new(1.0, BORDER)))
