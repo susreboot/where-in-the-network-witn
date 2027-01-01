@@ -1,0 +1,67 @@
+use ipnet::Ipv4Net;
+use std::net::Ipv4Addr;
+use std::sync::mpsc::Sender;
+
+#[derive(Clone, Debug)]
+pub struct Device {
+    pub ip: Ipv4Addr,
+    pub hostname: Option<String>,
+    pub mac_address: Option<String>,
+    pub manufacturer: Option<String>,
+    pub open_ports: Vec<u16>,
+    pub response_ms: Option<u128>,
+}
+
+#[derive(Clone, Debug)]
+pub enum ScanEvent {
+    Progress { checked: usize, total: usize },
+    DeviceFound(Device),
+    DeviceUpdated(Device),
+    Finished,
+    Failed(String),
+}
+
+/// A single discovery job. Keeping targets in a request object leaves room
+/// for provider-specific options without coupling the UI to scanner details.
+#[derive(Clone, Debug)]
+pub struct DiscoveryRequest {
+    pub networks: Vec<Ipv4Net>,
+}
+
+/// Discovery providers report observations through the same event contract.
+/// Future providers can implement this for Nmap XML, vendor APIs, or other
+/// authorized discovery sources.
+pub trait DiscoveryProvider: Send + Sync {
+    fn id(&self) -> &'static str;
+    fn display_name(&self) -> &'static str;
+    fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>);
+}
+
+/// Coordinates the currently selected discovery provider. The first release
+/// intentionally uses one provider so completion/progress semantics remain
+/// unambiguous; multi-provider event aggregation can be added independently.
+pub struct DiscoveryEngine {
+    provider: Box<dyn DiscoveryProvider>,
+}
+
+impl Default for DiscoveryEngine {
+    fn default() -> Self {
+        Self {
+            provider: Box::new(crate::scanner::TcpConnectProvider),
+        }
+    }
+}
+
+impl DiscoveryEngine {
+    pub fn provider_id(&self) -> &'static str {
+        self.provider.id()
+    }
+
+    pub fn provider_name(&self) -> &'static str {
+        self.provider.display_name()
+    }
+
+    pub fn start_scan(&self, networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
+        self.provider.start(DiscoveryRequest { networks }, sender);
+    }
+}
