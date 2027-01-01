@@ -6,7 +6,7 @@ use std::{
     sync::mpsc::Sender,
     time::Duration,
 };
-use tokio::{net::TcpStream, task::JoinSet, time::timeout};
+use tokio::{net::TcpStream, process::Command, task::JoinSet, time::timeout};
 
 pub const DEFAULT_TCP_PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
 
@@ -25,6 +25,22 @@ pub fn tcp_ports_for_profile(profile: &str) -> Option<Vec<u16>> {
 }
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
 const NETBIOS_LOOKUP_TIMEOUT: Duration = Duration::from_millis(1_800);
+const ICMP_TIMEOUT: Duration = Duration::from_millis(1_500);
+
+/// Send one ICMP echo request using the platform ping utility. No raw-socket
+/// privileges are required; lack of a reply is not evidence that a host is down.
+async fn probe_icmp(ip: Ipv4Addr) -> Option<u128> {
+    let started = std::time::Instant::now();
+    let target = ip.to_string();
+    let mut command = Command::new("ping");
+    command.kill_on_drop(true);
+    #[cfg(windows)]
+    command.args(["-n", "1", "-w", "1000"]).arg(&target);
+    #[cfg(not(windows))]
+    command.args(["-c", "1", "-W", "1"]).arg(&target);
+    let result = timeout(ICMP_TIMEOUT, command.output()).await.ok()?.ok()?;
+    result.status.success().then(|| started.elapsed().as_millis())
+}
 
 /// Performs TCP connect checks independently of target enumeration and
 /// host enrichment. A successful connect is evidence that the port accepted
@@ -260,6 +276,7 @@ impl DiscoveryProvider for TcpConnectProvider {
     fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
         let networks = request.networks;
         let ports = request.tcp_ports;
+        let icmp_enabled = request.icmp_enabled;
         let cancel = request.cancel;
         std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -302,7 +319,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     let _ = sender.send(ScanEvent::DeviceUpdated(Device {
                         ip: *ip, hostname: None, hostname_source: None,
                         manufacturer: manufacturer_for_mac(mac), mac_address: Some(mac.clone()),
-                        open_ports: Vec::new(), response_ms: None, os_fingerprint: None,
+                        open_ports: Vec::new(), response_ms: None, icmp_response_ms: None, os_fingerprint: None,
                         os_accuracy: None, services: Vec::new(),
                     }));
                 }
@@ -317,13 +334,16 @@ impl DiscoveryProvider for TcpConnectProvider {
                 if cancel.load(std::sync::atomic::Ordering::Relaxed) { break; }
                 let netbios_pool = netbios_slots.clone();
                 let selected_ports = ports.clone();
+                let run_icmp = icmp_enabled;
                 let tx = sender.clone();
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
-                    let started = std::time::Instant::now();
+                    let icmp_response_ms = if run_icmp { probe_icmp(ip).await } else { None };
+                    let tcp_started = std::time::Instant::now();
                     let open_ports = scan_tcp_ports(ip, &selected_ports, TCP_CONNECT_TIMEOUT).await;
+                    let tcp_response_ms = if open_ports.is_empty() { None } else { Some(tcp_started.elapsed().as_millis()) };
 
-                    if !open_ports.is_empty() {
+                    if !open_ports.is_empty() || icmp_response_ms.is_some() {
                         let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
 
                         let _ = tx.send(ScanEvent::DeviceFound(Device {
@@ -333,7 +353,8 @@ impl DiscoveryProvider for TcpConnectProvider {
                             mac_address: None,
                             manufacturer: None,
                             open_ports,
-                            response_ms: Some(started.elapsed().as_millis()),
+                            response_ms: tcp_response_ms,
+                            icmp_response_ms,
                             os_fingerprint: None,
                             os_accuracy: None,
                             services: Vec::new(),
@@ -385,6 +406,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     mac_address: Some(mac),
                     open_ports: Vec::new(),
                     response_ms: None,
+                    icmp_response_ms: None,
                     os_fingerprint: None,
                     os_accuracy: None,
                     services: Vec::new(),
