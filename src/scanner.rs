@@ -202,6 +202,28 @@ pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
     Ok(networks)
 }
 
+/// Parse a comma/space separated TCP port list. Empty input selects the
+/// conservative built-in common-port preset. Ranges are intentionally not
+/// accepted so the scan plan stays explicit.
+pub fn parse_tcp_ports(input: &str) -> Result<Vec<u16>, String> {
+    if input.trim().is_empty() {
+        return Ok(DEFAULT_TCP_PORTS.to_vec());
+    }
+    let mut ports = std::collections::BTreeSet::new();
+    for token in input.split(|ch: char| ch == ',' || ch.is_whitespace() || ch == ';') {
+        if token.is_empty() { continue; }
+        let port = token.parse::<u16>()
+            .map_err(|_| format!("'{token}' is not a valid TCP port (1-65535)."))?;
+        if port == 0 { return Err("TCP port 0 is not valid. Use ports 1-65535.".into()); }
+        ports.insert(port);
+        if ports.len() > 128 {
+            return Err("A scan can include at most 128 custom TCP ports.".into());
+        }
+    }
+    if ports.is_empty() { return Err("Enter at least one TCP port.".into()); }
+    Ok(ports.into_iter().collect())
+}
+
 pub fn target_count(networks: &[Ipv4Net]) -> usize {
     let mut targets = std::collections::BTreeSet::new();
     for network in networks {
@@ -255,8 +277,8 @@ impl DiscoveryProvider for TcpConnectProvider {
                 return;
             }
             // Neighbor-cache observations are an independent discovery source.
-            let mut known_neighbors = read_arp_cache();
-            for (ip, mac) in known_neighbors.iter() {
+            let neighbors_before = read_arp_cache();
+            for (ip, mac) in neighbors_before.iter() {
                 if networks.iter().any(|network| network.contains(ip)) {
                     let _ = sender.send(ScanEvent::DeviceUpdated(Device {
                         ip: *ip, hostname: None, hostname_source: None,
@@ -310,7 +332,6 @@ impl DiscoveryProvider for TcpConnectProvider {
             // The UI already received DeviceFound events, so emit updates for
             // matching IPs after the neighbor table has been read.
             for (ip, mac) in neighbors {
-                known_neighbors.insert(ip, mac.clone());
                 if !networks.iter().any(|network| network.contains(&ip)) {
                     continue;
                 }
@@ -335,7 +356,25 @@ impl DiscoveryProvider for TcpConnectProvider {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_network;
+    use super::{parse_network, parse_tcp_ports, DEFAULT_TCP_PORTS};
+
+    #[test]
+    fn empty_tcp_port_list_uses_common_preset() {
+        assert_eq!(parse_tcp_ports("").unwrap(), DEFAULT_TCP_PORTS);
+    }
+
+    #[test]
+    fn parses_and_deduplicates_custom_tcp_ports() {
+        assert_eq!(parse_tcp_ports("443, 80;443 22").unwrap(), vec![22, 80, 443]);
+    }
+
+    #[test]
+    fn rejects_invalid_or_excessive_tcp_ports() {
+        assert!(parse_tcp_ports("0").is_err());
+        assert!(parse_tcp_ports("abc").is_err());
+        let ports = (1..=129).map(|p| p.to_string()).collect::<Vec<_>>().join(",");
+        assert!(parse_tcp_ports(&ports).is_err());
+    }
 
     #[test]
     fn accepts_ipv4_cidr() {
