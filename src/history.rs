@@ -139,6 +139,8 @@ pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
                 if previous.hostname != device.hostname { details.push("Hostname changed".to_string()); }
                 if previous.mac_address != device.mac_address { details.push("MAC address changed".to_string()); }
                 if previous.manufacturer != device.manufacturer { details.push("Manufacturer changed".to_string()); }
+                if previous.device_type != device.device_type || previous.device_type_source != device.device_type_source { details.push("Device classification changed".to_string()); }
+                if previous.os_fingerprint_source != device.os_fingerprint_source { details.push("OS fingerprint source changed".to_string()); }
                 if previous.open_ports != device.open_ports { details.push("Open TCP ports changed".to_string()); }
                 if previous.icmp_response_ms != device.icmp_response_ms { details.push("ICMP response status changed".to_string()); }
                 if previous.udp_responsive_ports != device.udp_responsive_ports { details.push("UDP protocol responses changed".to_string()); }
@@ -181,6 +183,9 @@ fn device_csv_fields(device: &Device) -> Vec<String> {
         device.hostname_source.clone().unwrap_or_default(),
         device.mac_address.clone().unwrap_or_default(),
         device.manufacturer.clone().unwrap_or_default(),
+        device.device_type.clone().unwrap_or_default(),
+        device.device_type_source.clone().unwrap_or_default(),
+        device.os_fingerprint_source.clone().unwrap_or_default(),
         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join("; "),
         device.os_fingerprint.clone().unwrap_or_default(),
         device.os_accuracy.map(|value| value.to_string()).unwrap_or_default(),
@@ -192,7 +197,7 @@ fn device_csv_fields(device: &Device) -> Vec<String> {
 }
 
 pub fn export_inventory_csv(devices: &[Device]) -> String {
-    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
+    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Device type,Device type source,OS fingerprint source,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
     for device in devices {
         output.push_str(&csv_row(&device_csv_fields(device)));
         output.push('\n');
@@ -284,6 +289,7 @@ pub fn export_noc_html(
             html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
             html_escape(device.mac_address.as_deref().unwrap_or("—")),
             html_escape(device.manufacturer.as_deref().unwrap_or("Unknown")),
+            html_escape(&format!("{} ({})", device.device_type.as_deref().unwrap_or("Unclassified"), device.device_type_source.as_deref().unwrap_or("no source"))),
             html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
             html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
             device.response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
@@ -344,8 +350,8 @@ footer{{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;color:
 <section class="map-page page-break"><div class="page-heading"><div><div class="section-kicker">02 / Scan topology listing</div><h2>Scan-range inventory map</h2></div><p>{devices} devices · {groups_count} scan group(s)<br>Groups reflect supplied target ranges, not physical links.</p></div>{map_sections}
 <footer>Evidence markers describe the strongest available observation for each endpoint. Default gateway information is taken from the workstation's active IPv4 routing table; it is not a discovered switch connection.</footer></section>
 <section class="inventory-page page-break"><div class="page-heading"><div><div class="section-kicker">03 / Asset register</div><h2>Network asset inventory</h2></div><p>{devices} records<br>Sorted in scan result order</p></div>
-<table><colgroup><col style="width:11%"><col style="width:15%"><col style="width:15%"><col style="width:13%"><col style="width:9%"><col style="width:17%"><col style="width:6%"><col style="width:6%"><col style="width:8%"></colgroup>
-<thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th><th>UDP replies</th></tr></thead><tbody>{rows}</tbody></table>
+<table><colgroup><col style="width:9%"><col style="width:13%"><col style="width:12%"><col style="width:11%"><col style="width:8%"><col style="width:15%"><col style="width:10%"><col style="width:6%"><col style="width:6%"><col style="width:10%"></colgroup>
+<thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>Device type / evidence</th><th>TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th><th>UDP replies</th></tr></thead><tbody>{rows}</tbody></table>
 <footer>Response times are measured by the corresponding probe and are not service-health measurements. OS fingerprints are estimates when supplied by Nmap.</footer></section>
 </main></body></html>"#,
         generated=html_escape(&generated), status=html_escape(status), devices=devices.len(),
@@ -452,9 +458,10 @@ pub fn export_noc_pdf(
                 device.ip.to_string(),
                 device.hostname.as_deref().unwrap_or("Unknown").chars().take(22).collect(),
                 device.mac_address.as_deref().unwrap_or("—").to_string(),
-                device.manufacturer.as_deref().unwrap_or("Unknown").chars().take(18).collect(),
+                device.manufacturer.as_deref().unwrap_or("Unknown").chars().take(15).collect(),
+                device.device_type.as_deref().unwrap_or("Unclassified").chars().take(16).collect(),
                 if device.open_ports.is_empty() { "—".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
-                device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted").chars().take(30).collect(),
+                device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted").chars().take(24).collect(),
                 device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
                 device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
                 device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(","),
@@ -511,14 +518,14 @@ pub fn export_noc_csv(
 ) -> String {
     let generated = chrono::Utc::now().to_rfc3339();
     let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
-    let mut output = String::from("Record type,Generated at,Scan status,Targets,Addresses checked,Total addresses,Default gateway,Discovered devices,MAC identified,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,TCP response ms,ICMP response ms,UDP protocol responses\n");
+    let mut output = String::from("Record type,Generated at,Scan status,Targets,Addresses checked,Total addresses,Default gateway,Discovered devices,MAC identified,IP address,Hostname,Hostname source,MAC address,Manufacturer,Device type,Device type source,OS fingerprint source,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,TCP response ms,ICMP response ms,UDP protocol responses\n");
     let summary = vec![
         "NOC summary".to_string(), generated.clone(), status.to_string(), targets.to_string(),
         checked.to_string(), total.to_string(), gateway.map(|ip| ip.to_string()).unwrap_or_default(),
         devices.len().to_string(), identified.to_string(),
     ];
     let mut summary = summary;
-    summary.extend(std::iter::repeat_n(String::new(), 12));
+    summary.extend(std::iter::repeat_n(String::new(), 15));
     output.push_str(&csv_row(&summary));
     output.push('\n');
     for device in devices {
@@ -535,7 +542,7 @@ pub fn export_noc_csv(
 }
 
 pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
-    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
+    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Device type,Device type source,OS fingerprint source,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
     for entry in entries {
         let scanned_at = chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0)
             .map(|value| value.to_rfc3339()).unwrap_or_default();
@@ -545,7 +552,7 @@ pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
                 entry.id.to_string(), scanned_at, entry.targets.clone(), entry.duration_ms.to_string(),
                 entry.status.clone(), entry.device_count.to_string(),
             ];
-            fields.extend(std::iter::repeat_n(String::new(), 12));
+            fields.extend(std::iter::repeat_n(String::new(), 15));
             output.push_str(&csv_row(&fields));
             output.push('\n');
         } else {
