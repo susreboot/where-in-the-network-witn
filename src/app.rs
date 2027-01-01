@@ -1,4 +1,4 @@
-use crate::{scanner::{self, Device, ScanEvent}, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
+use crate::{credential_store, scanner::{self, Device, ScanEvent}, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
 use eframe::egui;
 use std::{
     net::Ipv4Addr,
@@ -819,6 +819,9 @@ impl eframe::App for WitnApp {
             });
         });
 
+        let mut save_credentials_requested = false;
+        let mut load_credentials_requested = false;
+        let mut delete_credentials_requested = false;
         if self.settings_open {
             egui::Window::new("WITN Settings")
                 .open(&mut self.settings_open)
@@ -918,13 +921,86 @@ impl eframe::App for WitnApp {
                     egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                         .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
                             ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(CYAN));
-                            ui.label(egui::RichText::new("All integration fields in this build are session-only placeholders. Values remain in application memory, are not sent to vendors, and are lost when WITN closes. Do not enter production credentials yet. Before live connectors are enabled, WITN will add Windows Credential Manager or DPAPI storage, read-only API scopes, connection testing, and vendor-specific authentication.")
+                            ui.label(egui::RichText::new("On Windows, saved secrets are stored in the current user's Windows Credential Manager. WITN does not write API secrets to its configuration files or logs. Saving credentials does not connect to a vendor; live integrations will be added separately with read-only API operations.")
                                 .size(10.0).color(MUTED));
+                            ui.add_space(10.0);
+                            ui.horizontal_wrapped(|ui| {
+                                if ui.button("Save credentials securely").clicked() { save_credentials_requested = true; }
+                                if ui.button("Load saved credentials").clicked() { load_credentials_requested = true; }
+                                if ui.button("Delete saved credentials").clicked() { delete_credentials_requested = true; }
+                            });
+                            ui.add_space(6.0);
+                            if let Some(notice) = &self.settings_notice {
+                                ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
+                            }
                         });
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new("Future integrations: SNMP profiles, additional network platforms, and optional API endpoints.")
+                    ui.label(egui::RichText::new("Saved items: Meraki API key, Juniper Mist API token, Aruba Central client ID and client secret. Organization and endpoint fields remain session-only in this milestone.")
                         .size(10.0).color(MUTED));
                 });
+        }
+
+        if save_credentials_requested {
+            let entries = [
+                ("meraki_api_key", self.meraki_api_key.as_str()),
+                ("juniper_mist_api_token", self.juniper_mist_api_token.as_str()),
+                ("aruba_central_client_id", self.aruba_central_client_id.as_str()),
+                ("aruba_central_client_secret", self.aruba_central_client_secret.as_str()),
+            ];
+            let mut saved = 0usize;
+            let mut errors = Vec::new();
+            for (name, value) in entries {
+                if !value.trim().is_empty() {
+                    match credential_store::save_secret(name, value) {
+                        Ok(()) => saved += 1,
+                        Err(error) => errors.push(format!("{name}: {error}")),
+                    }
+                }
+            }
+            self.settings_notice = if errors.is_empty() {
+                Some(format!("Saved {saved} credential(s) to the Windows Credential Manager."))
+            } else { Some(format!("Saved {saved}; errors: {}", errors.join("; "))) };
+        }
+
+        if load_credentials_requested {
+            let mut loaded = 0usize;
+            let mut errors = Vec::new();
+            macro_rules! load_secret {
+                ($name:literal, $field:ident) => {
+                    match credential_store::load_secret($name) {
+                        Ok(Some(value)) => { self.$field = value; loaded += 1; }
+                        Ok(None) => {}
+                        Err(error) => errors.push(format!("{}: {}", $name, error)),
+                    }
+                };
+            }
+            load_secret!("meraki_api_key", meraki_api_key);
+            load_secret!("juniper_mist_api_token", juniper_mist_api_token);
+            load_secret!("aruba_central_client_id", aruba_central_client_id);
+            load_secret!("aruba_central_client_secret", aruba_central_client_secret);
+            self.settings_notice = if errors.is_empty() {
+                Some(format!("Loaded {loaded} saved credential(s)."))
+            } else { Some(format!("Loaded {loaded}; errors: {}", errors.join("; "))) };
+        }
+
+        if delete_credentials_requested {
+            let names = ["meraki_api_key", "juniper_mist_api_token", "aruba_central_client_id", "aruba_central_client_secret"];
+            let mut deleted = 0usize;
+            let mut errors = Vec::new();
+            for name in names {
+                match credential_store::delete_secret(name) {
+                    Ok(true) => deleted += 1,
+                    Ok(false) => {}
+                    Err(error) => errors.push(format!("{name}: {error}")),
+                }
+            }
+            self.settings_notice = if errors.is_empty() {
+                Some(format!("Deleted {deleted} saved credential(s)."))
+            } else { Some(format!("Deleted {deleted}; errors: {}", errors.join("; "))) };
+            self.meraki_api_key.clear();
+            self.juniper_mist_api_token.clear();
+            self.aruba_central_client_id.clear();
+            self.aruba_central_client_secret.clear();
         }
 
         egui::TopBottomPanel::bottom("footer").frame(egui::Frame::new().fill(PANEL)
