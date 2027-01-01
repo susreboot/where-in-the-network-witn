@@ -19,6 +19,11 @@ fn save_csv_file(default_name: &str, contents: &str) -> Result<Option<std::path:
     Ok(Some(path))
 }
 
+#[cfg(not(windows))]
+fn save_csv_file(_default_name: &str, _contents: &str) -> Result<Option<std::path::PathBuf>, String> {
+    Err("CSV file dialogs are currently supported on Windows builds.".into())
+}
+
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn bg() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(242, 246, 250) } else { egui::Color32::from_rgb(10, 15, 24) } }
