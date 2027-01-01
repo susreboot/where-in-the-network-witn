@@ -228,6 +228,89 @@ impl WitnApp {
 }
 
 
+
+fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str) {
+    ui.label(egui::RichText::new("DISCOVERED DEVICE TOPOLOGY").size(10.0).strong().color(CYAN));
+    ui.label(egui::RichText::new("Devices are grouped by the scan ranges they belong to. Lines show scan-range grouping, not verified physical switch connections.")
+        .size(10.0).color(MUTED));
+    if devices.is_empty() {
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new("Run a network scan to populate the device map.")
+            .size(11.0).color(MUTED));
+        return;
+    }
+
+    let mut groups: Vec<(String, Vec<&Device>)> = Vec::new();
+    if let Ok(networks) = scanner::parse_networks(network_input) {
+        for network in networks {
+            let members: Vec<&Device> = devices.iter()
+                .filter(|device| network.contains(&device.ip))
+                .collect();
+            if !members.is_empty() {
+                groups.push((network.to_string(), members));
+            }
+        }
+    }
+    if groups.is_empty() {
+        groups.push(("Discovered devices".to_string(), devices.iter().collect()));
+    }
+
+    let width = ui.available_width().max(640.0);
+    let columns = ((width - 250.0) / 190.0).floor().max(1.0) as usize;
+    let mut group_layout = Vec::new();
+    let mut total_height = 18.0;
+    for (label, members) in groups {
+        let rows = members.len().div_ceil(columns);
+        let height = 54.0 + rows as f32 * 62.0;
+        group_layout.push((label, members, total_height, height));
+        total_height += height + 14.0;
+    }
+
+    let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, total_height.max(150.0)), egui::Sense::hover());
+    let painter = ui.painter_at(canvas);
+    painter.rect_filled(canvas, egui::CornerRadius::same(10), egui::Color32::from_rgb(9, 16, 26));
+
+    for (label, members, top, group_height) in group_layout {
+        let group_rect = egui::Rect::from_min_size(
+            egui::pos2(canvas.left() + 12.0, canvas.top() + top),
+            egui::vec2(205.0, group_height - 8.0),
+        );
+        painter.rect_filled(group_rect, egui::CornerRadius::same(8), egui::Color32::from_rgb(20, 65, 78));
+        painter.rect_stroke(group_rect, egui::CornerRadius::same(8),
+            egui::Stroke::new(1.2, CYAN), egui::StrokeKind::Inside);
+        painter.text(group_rect.center() - egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
+            label, egui::FontId::proportional(12.0), WHITE);
+        painter.text(group_rect.center() + egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
+            format!("{} discovered", members.len()), egui::FontId::proportional(10.0), CYAN);
+
+        for (index, device) in members.iter().enumerate() {
+            let col = index % columns;
+            let row = index / columns;
+            let x = canvas.left() + 238.0 + col as f32 * 190.0;
+            let y = canvas.top() + top + 7.0 + row as f32 * 62.0;
+            let node = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(178.0, 52.0));
+            painter.line_segment(
+                [egui::pos2(group_rect.right(), node.center().y), node.left_center()],
+                egui::Stroke::new(1.0, egui::Color32::from_rgb(43, 105, 125)),
+            );
+            painter.rect_filled(node, egui::CornerRadius::same(7), PANEL_ALT);
+            painter.rect_stroke(node, egui::CornerRadius::same(7),
+                egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+            let title = device.hostname.as_deref().filter(|name| !name.is_empty())
+                .unwrap_or_else(|| "");
+            painter.text(node.left_top() + egui::vec2(8.0, 8.0), egui::Align2::LEFT_TOP,
+                if title.is_empty() { device.ip.to_string() } else { title.to_string() },
+                egui::FontId::proportional(10.5), WHITE);
+            let detail = device.mac_address.as_deref()
+                .or_else(|| device.manufacturer.as_deref())
+                .unwrap_or_else(|| if device.open_ports.is_empty() { "Host detected" } else { "TCP services detected" });
+            painter.text(node.left_bottom() + egui::vec2(8.0, -7.0), egui::Align2::LEFT_BOTTOM,
+                format!("{}  •  {}", device.ip, detail),
+                egui::FontId::proportional(8.5), MUTED);
+        }
+    }
+}
+
 fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
     ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(CYAN));
     ui.label(egui::RichText::new("Connections reported by this device. One-sided observations are shown as observed, not independently verified links.")
@@ -502,6 +585,12 @@ impl eframe::App for WitnApp {
             ui.add_space(10.0);
             ui.label(egui::RichText::new("Discovery uses TCP connection checks on selected common ports. Devices that block these checks may not appear.")
                 .size(10.0).color(MUTED));
+
+            ui.add_space(18.0);
+            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
+                    draw_discovered_topology(ui, &self.devices, &self.network);
+                });
 
             ui.add_space(22.0);
             egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
