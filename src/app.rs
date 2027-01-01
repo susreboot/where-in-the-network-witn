@@ -63,6 +63,10 @@ pub fn configure_style(ctx: &egui::Context) {
     style.visuals.extreme_bg_color = if light { egui::Color32::from_rgb(226, 234, 242) } else { egui::Color32::from_rgb(8, 12, 19) };
     style.visuals.faint_bg_color = panel_alt();
     style.visuals.override_text_color = Some(white());
+    style.visuals.text_edit_bg_color = Some(if light { egui::Color32::from_rgb(255, 255, 255) } else { egui::Color32::from_rgb(8, 12, 19) });
+    style.visuals.widgets.inactive.fg_stroke.color = white();
+    style.visuals.widgets.hovered.fg_stroke.color = white();
+    style.visuals.widgets.active.fg_stroke.color = white();
     style.visuals.widgets.noninteractive.bg_fill = panel();
     style.visuals.widgets.noninteractive.fg_stroke.color = muted();
     style.visuals.widgets.inactive.bg_fill = panel_alt();
@@ -543,7 +547,7 @@ impl eframe::App for WitnApp {
         });
 
         egui::SidePanel::left("sidebar").exact_width(205.0).resizable(false)
-            .frame(egui::Frame::new().fill(egui::Color32::from_rgb(12, 19, 29))
+            .frame(egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { panel() } else { egui::Color32::from_rgb(12, 19, 29) })
                 .inner_margin(egui::Margin::same(18)))
             .show(ctx, |ui| {
                 ui.add_space(10.0);
@@ -561,7 +565,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.horizontal(|ui| { draw_icon(ui, 2, muted()); ui.label(egui::RichText::new("Scan history").size(13.0).color(muted())); });
                 ui.add_space(10.0);
-                if ui.selectable_label(self.settings_open, egui::RichText::new("⚙  Settings").size(13.0).color(if self.settings_open { cyan() } else { white() })).clicked() {
+                if ui.selectable_label(self.settings_open, egui::RichText::new("Settings").size(13.0).color(if self.settings_open { cyan() } else { white() })).clicked() {
                     self.settings_open = !self.settings_open;
                 }
                 ui.add_space(24.0);
@@ -572,7 +576,7 @@ impl eframe::App for WitnApp {
                 ui.label(egui::RichText::new("A clearer view of what's connected to your network.").size(12.0).color(muted()));
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
                     ui.label(egui::RichText::new("KNOW WHAT'S CONNECTED.").size(9.0).strong().color(cyan()));
-                    ui.label(egui::RichText::new("WITN  •  OPEN SOURCE").size(9.0).color(muted()));
+                    ui.label(egui::RichText::new("WITN  |  OPEN SOURCE").size(9.0).color(muted()));
                 });
             });
 
@@ -587,7 +591,7 @@ impl eframe::App for WitnApp {
                             .size(12.0).color(muted()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new(if self.scanning { "●  SCAN IN PROGRESS" } else if self.completed { "●  SCAN COMPLETE" } else { "●  AWAITING SCAN" })
+                        ui.label(egui::RichText::new(if self.scanning { "SCAN IN PROGRESS" } else if self.completed { "SCAN COMPLETE" } else { "AWAITING SCAN" })
                             .size(10.0).strong().color(if self.scanning { cyan() } else { green() }));
                     });
                 });
@@ -616,14 +620,14 @@ impl eframe::App for WitnApp {
                                 for device in &self.devices {
                                     ui.label(device.ip.to_string());
                                     ui.label(device.hostname.as_deref().unwrap_or("Unknown"));
-                                    ui.label(device.hostname_source.as_deref().unwrap_or("—"));
+                                    ui.label(device.hostname_source.as_deref().unwrap_or("-"));
                                     ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                     ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
                                     ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()));
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
-                                    ui.label(if device.services.is_empty() { "—".to_string() } else { device.services.join("; ") });
+                                    ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
                                 }
                             });
@@ -643,7 +647,7 @@ impl eframe::App for WitnApp {
                     if self.scanning {
                         ui.label(egui::RichText::new("●  SCAN IN PROGRESS").size(10.0).strong().color(cyan()));
                     } else {
-                        ui.label(egui::RichText::new("●  READY").size(10.0).strong().color(green()));
+                        ui.label(egui::RichText::new("READY").size(10.0).strong().color(green()));
                     }
                 });
             });
@@ -652,7 +656,7 @@ impl eframe::App for WitnApp {
             ui.columns(3, |columns| {
                 Self::metric(&mut columns[0], "Devices discovered", self.devices.len().to_string(), "Responding on checked TCP ports");
                 Self::metric(&mut columns[1], "Addresses checked", self.checked.to_string(), if self.total > 0 { format!("of {}", self.total) } else { "No scan run yet".to_string() });
-                Self::metric(&mut columns[2], "Scan coverage", if self.total > 0 { format!("{:.0}%", self.checked as f32 / self.total as f32 * 100.0) } else { "—".into() }, "Address checks completed");
+                Self::metric(&mut columns[2], "Scan coverage", if self.total > 0 { format!("{:.0}%", self.checked as f32 / self.total as f32 * 100.0) } else { "-".into() }, "Address checks completed");
             });
             ui.add_space(18.0);
 
@@ -703,7 +707,7 @@ impl eframe::App for WitnApp {
                                 .inner_margin(10.0)
                                 .show(ui, |ui| {
                                     ui.label(egui::RichText::new(format!(
-                                        "SCAN PLAN  •  {} unique target ranges  •  {} addresses",
+                                        "SCAN PLAN  |  {} unique target ranges  |  {} addresses",
                                         networks.len(), total
                                     )).size(12.0).strong().color(cyan()));
                                     ui.add_space(5.0);
@@ -761,14 +765,14 @@ impl eframe::App for WitnApp {
                         for device in sorted {
                             ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan()));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
-                            ui.label(device.hostname_source.as_deref().unwrap_or("—"));
+                            ui.label(device.hostname_source.as_deref().unwrap_or("-"));
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
                                 .monospace().size(11.0));
                             ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
-                            ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "—".into()));
+                            ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "-".into()));
                             ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
-                            ui.label(if device.services.is_empty() { "—".to_string() } else { device.services.join("; ") });
-                            ui.label(device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "—".into()));
+                            ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
+                            ui.label(device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "-".into()));
                             ui.end_row();
                         }
                     });
@@ -864,7 +868,7 @@ impl eframe::App for WitnApp {
                         ui.end_row();
                     });
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new(format!("VLANs  •  {} discovered", info.vlans.len()))
+                    ui.label(egui::RichText::new(format!("VLANs  |  {} discovered", info.vlans.len()))
                         .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(130.0).show(ui, |ui| {
                         egui::Grid::new("snmp_vlans").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
@@ -881,7 +885,7 @@ impl eframe::App for WitnApp {
                         });
                     });
                     ui.add_space(12.0);
-                    ui.label(egui::RichText::new(format!("LLDP NEIGHBORS  •  {} discovered", info.neighbors.len()))
+                    ui.label(egui::RichText::new(format!("LLDP NEIGHBORS  |  {} discovered", info.neighbors.len()))
                         .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(160.0).show(ui, |ui| {
                         egui::Grid::new("snmp_lldp").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
@@ -902,7 +906,7 @@ impl eframe::App for WitnApp {
                     ui.add_space(12.0);
                     draw_lldp_topology(ui, info);
                     ui.add_space(14.0);
-                    ui.label(egui::RichText::new(format!("INTERFACES  •  {} discovered", info.interfaces.len()))
+                    ui.label(egui::RichText::new(format!("INTERFACES  |  {} discovered", info.interfaces.len()))
                         .size(10.0).strong().color(cyan()));
                     egui::ScrollArea::horizontal().max_height(190.0).show(ui, |ui| {
                         egui::Grid::new("snmp_interfaces").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
@@ -946,7 +950,7 @@ impl eframe::App for WitnApp {
                 .show(ctx, |ui| {
                     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                         egui::Frame::new()
-                            .fill(egui::Color32::from_rgb(13, 30, 43))
+                            .fill(panel_alt())
                             .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(34, 91, 108)))
                             .corner_radius(egui::CornerRadius::same(12))
                             .inner_margin(egui::Margin::same(18))
@@ -960,7 +964,7 @@ impl eframe::App for WitnApp {
                                             .size(11.0).color(muted()));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        egui::Frame::new().fill(egui::Color32::from_rgb(21, 67, 59))
+                                        egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(218, 239, 229) } else { egui::Color32::from_rgb(21, 67, 59) })
                                             .corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(9, 5))
                                             .show(ui, |ui| {
                                                 ui.label(egui::RichText::new("LOCAL CREDENTIAL VAULT").size(9.0).strong()
@@ -1072,8 +1076,8 @@ impl eframe::App for WitnApp {
                             });
 
                         ui.add_space(12.0);
-                        egui::Frame::new().fill(egui::Color32::from_rgb(14, 34, 35))
-                            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(37, 91, 78)))
+                        egui::Frame::new().fill(panel_alt())
+                            .stroke(egui::Stroke::new(1.0, border()))
                             .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
                                 ui.horizontal(|ui| {
                                     ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(
