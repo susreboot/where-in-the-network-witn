@@ -94,6 +94,14 @@ impl WitnApp {
                     self.total = total;
                 }
                 ScanEvent::DeviceFound(device) => self.devices.push(device),
+                ScanEvent::DeviceUpdated(update) => {
+                    if let Some(device) = self.devices.iter_mut().find(|device| device.ip == update.ip) {
+                        if update.mac_address.is_some() {
+                            device.mac_address = update.mac_address;
+                            device.manufacturer = update.manufacturer;
+                        }
+                    }
+                }
                 ScanEvent::Finished => {
                     self.scanning = false;
                     self.completed = true;
@@ -299,7 +307,7 @@ impl eframe::App for WitnApp {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
-                        for heading in ["IP ADDRESS", "HOSTNAME", "OPEN TCP PORTS", "RESPONSE"] {
+                        for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE TIME"] {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
                         }
                         ui.end_row();
@@ -308,6 +316,9 @@ impl eframe::App for WitnApp {
                         for device in sorted {
                             ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(CYAN));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
+                            ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
+                                .monospace().size(11.0));
+                            ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
                             ui.label(device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "));
                             ui.label(device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "—".into()));
                             ui.end_row();
