@@ -668,12 +668,12 @@ impl eframe::App for WitnApp {
                         } else {
                             let entries = self.history_entries.clone();
                             egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
-                                for heading in ["DATE / TIME (UNIX)", "TARGETS", "DURATION", "DEVICES", "ACTION"] {
+                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "ACTION"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
                                 for entry in entries {
-                                    ui.label(entry.scanned_at.to_string());
+                                    ui.label(chrono::DateTime::from_timestamp(entry.scanned_at, 0).map(|value| value.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_else(|| "Unknown date".to_string()));
                                     ui.label(entry.targets.replace("\n", ", "));
                                     ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
                                     ui.label(entry.device_count.to_string());
