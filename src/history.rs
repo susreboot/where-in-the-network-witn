@@ -63,6 +63,42 @@ pub fn save_scan(targets: &str, duration_ms: u128, devices: &[Device], status: &
     Ok(())
 }
 
+pub fn delete_scan(id: i64) -> Result<(), String> {
+    let connection = connect()?;
+    connection.execute("DELETE FROM scans WHERE id = ?1", [id])
+        .map_err(|e| format!("Could not delete scan history entry: {e}"))?;
+    Ok(())
+}
+
+pub fn delete_all_scans() -> Result<usize, String> {
+    let connection = connect()?;
+    let deleted = connection.execute("DELETE FROM scans", [])
+        .map_err(|e| format!("Could not delete scan history: {e}"))?;
+    Ok(deleted)
+}
+
+pub fn apply_retention(days: u32) -> Result<usize, String> {
+    let connection = connect()?;
+    let cutoff = std::time::SystemTime::now()
+        .checked_sub(std::time::Duration::from_secs(u64::from(days) * 24 * 60 * 60))
+        .ok_or_else(|| "Invalid history retention period.".to_string())?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| format!("System clock error: {e}"))?
+        .as_secs() as i64;
+    let deleted = connection.execute("DELETE FROM scans WHERE scanned_at < ?1", [cutoff])
+        .map_err(|e| format!("Could not apply history retention: {e}"))?;
+    Ok(deleted)
+}
+
+pub fn database_size_bytes() -> Result<u64, String> {
+    let path = database_path()?;
+    match std::fs::metadata(&path) {
+        Ok(metadata) => Ok(metadata.len()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(0),
+        Err(error) => Err(format!("Could not read history database size: {error}")),
+    }
+}
+
 pub fn list_scans() -> Result<Vec<HistoryEntry>, String> {
     let connection = connect()?;
     let mut statement = connection.prepare(
