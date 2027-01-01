@@ -169,7 +169,7 @@ Observation status distinguishes a TCP connection response from a local neighbor
 
 The workspace navigation presents one entry per destination. Settings is accessed from the sidebar rather than duplicated in the top bar. Inventory empty states distinguish an unpopulated inventory from filters that hide existing results, and the filtered-empty state provides a one-click reset.
 
-The sidebar can be resized between a compact and expanded width. Central workspace margins reduce on narrower application windows to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
+The sidebar can be resized between a compact and expanded width. Central workspace padding uses a compact, consistent margin to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
 
 ## Interface themes
 
