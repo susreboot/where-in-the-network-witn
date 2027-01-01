@@ -55,7 +55,7 @@ Install Nmap separately on Windows and ensure nmap.exe is available on PATH. Run
 
 The initial SNMPv3 panel performs a manual, read-only query against one IP address using SNMPv3 USM AuthPriv (SHA-256 authentication and AES-128 privacy) on UDP port 161. It retrieves the standard system group values: system name, description, object identifier, and uptime. The UI does not save credentials to disk, and the discovery module exposes GET requests only. Configure a dedicated least-privilege SNMPv3 account on each managed device and ensure UDP/161 is permitted from the workstation. The interface inventory performs bounded GETNEXT walks of standard IF-MIB columns. Some devices restrict table access or omit optional values; missing values are shown as unavailable. Interface speed is the standard ifSpeed value and may be capped at 4,294,967,295 bits per second on interfaces faster than 4 Gbps. VLAN discovery currently reports configured VLAN names and per-port PVID observations where Q-BRIDGE-MIB is exposed; this is not a complete tagged/untagged membership map. LLDP neighbor data is read from LLDP-MIB and is available only when LLDP is enabled and the device exposes the remote systems table. Local port values are reported as interface indexes, not guaranteed friendly interface names. CDP remains future work. Credentials currently exist in application memory while the query runs; secure OS credential storage and memory-hardening are future work.
 
-## Appearance\n\nUse the top-bar theme control to switch between dark and light appearance while WITN is running. The default is dark. The selected appearance currently applies to the active session; persistent theme preferences are planned for a later settings-storage milestone.\n\n## Application settings and credentials
+## Appearance\n\nUse the top-bar theme control to cycle through **Dark**, **Light**, and **Neon Cyber** appearances while WITN is running. Dark remains the default. Neon Cyber uses a deep navy palette, bright cyan primary accents, dark blue surfaces, and a restrained cyan grid backdrop. The palette is adapted to egui's native desktop controls; browser-only effects such as particle animation, CSS glow, and responsive web breakpoints are intentionally not simulated. Theme selection currently applies to the active session; persistent theme preferences are planned for a later settings-storage milestone.\n\n## Application settings and credentials
 
 The settings panel includes configuration entry points for Cisco Meraki Dashboard, Juniper Mist, and HPE Aruba Central. On Windows, the credential actions store the following secrets in the current user's Windows Credential Manager using the Rust `keyring` library:
 
@@ -116,6 +116,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ### Stage 2 — Finish core usability and polish
 - [ ] Persist user preferences, including theme and inventory view settings.
+- [x] Add a selectable Neon Cyber theme alongside Dark and Light, with deep navy surfaces, cyan primary accents, and a subtle grid backdrop.
 - [x] Remove duplicate workspace navigation and redundant Settings entry points.
 - [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
 - [ ] Consistent device classification, status labels, and error messages.
@@ -182,3 +183,11 @@ The light theme uses darker foreground colors for device-map labels and port bad
 
 ### Navigation fix
 - Selecting NOC now exits Scan History before displaying the NOC workspace, so navigation works directly between those sections.
+
+
+### Neon Cyber theme
+- Deep navy background (#0a0f1c) and dark blue surfaces (#0d1a3a).
+- Neon cyan (#00ffcc) is the primary action and navigation accent.
+- Cyan grid lines provide subtle depth without competing with inventory data.
+- High-contrast text and restrained status colors preserve readability in a dense desktop utility.
+- Magenta and purple are used sparingly for warning/error emphasis; electric blue remains available for future semantic accents.
