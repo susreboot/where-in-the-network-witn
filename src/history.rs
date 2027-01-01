@@ -198,6 +198,37 @@ pub fn export_inventory_csv(devices: &[Device]) -> String {
     output
 }
 
+pub fn export_noc_csv(
+    devices: &[Device],
+    targets: &str,
+    gateway: Option<std::net::Ipv4Addr>,
+    checked: usize,
+    total: usize,
+    status: &str,
+) -> String {
+    let generated = chrono::Utc::now().to_rfc3339();
+    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
+    let mut output = String::from("Record type,Generated at,Scan status,Targets,Addresses checked,Total addresses,Default gateway,Discovered devices,MAC identified,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,TCP response ms,ICMP response ms\n");
+    let summary = vec![
+        "NOC summary".to_string(), generated.clone(), status.to_string(), targets.to_string(),
+        checked.to_string(), total.to_string(), gateway.map(|ip| ip.to_string()).unwrap_or_default(),
+        devices.len().to_string(), identified.to_string(),
+    ];
+    output.push_str(&csv_row(&summary));
+    output.push('\n');
+    for device in devices {
+        let mut fields = vec![
+            "Asset".to_string(), generated.clone(), status.to_string(), targets.to_string(),
+            checked.to_string(), total.to_string(), gateway.map(|ip| ip.to_string()).unwrap_or_default(),
+            devices.len().to_string(), identified.to_string(),
+        ];
+        fields.extend(device_csv_fields(device));
+        output.push_str(&csv_row(&fields));
+        output.push('\n');
+    }
+    output
+}
+
 pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
     let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms\n");
     for entry in entries {
