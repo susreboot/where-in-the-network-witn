@@ -1072,6 +1072,7 @@ impl eframe::App for WitnApp {
                         }
                     }
                     if self.confirm_delete_all_history {
+                        ui.colored_label(danger(), "Permanently delete every saved scan? This cannot be undone.");
                         if ui.button("Confirm delete all").clicked() {
                             match crate::history::delete_all_scans() {
                                 Ok(deleted) => {
