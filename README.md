@@ -77,3 +77,9 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 ## License
 
 MIT. See [LICENSE](LICENSE) once added.
+
+
+## Network platform integrations
+
+- A central integrations settings area with session-only credential fields for Cisco Meraki, Juniper Mist, and HPE Aruba Central.
+- Planned connector targets include Cisco Catalyst Center, Fortinet FortiManager/FortiGate, Palo Alto Panorama, Ubiquiti UniFi, Ruckus, and ExtremeCloud IQ.
