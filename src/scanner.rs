@@ -322,13 +322,15 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     } else if os.contains("router") || os.contains("switch") || os.contains("firewall") {
         (Some("Network appliance"), Some("Nmap OS fingerprint"))
     } else if os.contains("windows server") {
-        (Some("Windows server"), Some("OS fingerprint"))
+        (Some("Windows server"), Some("Nmap OS fingerprint"))
+    } else if os.contains("windows") && device.os_fingerprint_source.as_deref() == Some("TCP port heuristic") {
+        (Some("Windows / SMB host candidate"), Some("TCP port heuristic"))
     } else if os.contains("windows") {
-        (Some("Windows endpoint"), Some("OS fingerprint"))
+        (Some("Windows endpoint"), Some("Nmap OS fingerprint"))
     } else if os.contains("linux") || os.contains("unix") || os.contains("freebsd") {
-        (Some("Linux / Unix system"), Some("OS fingerprint"))
+        (Some("Linux / Unix system"), Some("Nmap OS fingerprint"))
     } else if os.contains("mac os") || os.contains("macos") {
-        (Some("Apple system"), Some("OS fingerprint"))
+        (Some("Apple system"), Some("Nmap OS fingerprint"))
     } else if ports.contains(&830) {
         (Some("Network management endpoint candidate"), Some("TCP port heuristic"))
     } else if ports.iter().any(|port| [135, 139, 445, 3389, 5985, 5986].contains(port)) {
