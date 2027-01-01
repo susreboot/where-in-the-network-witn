@@ -296,11 +296,12 @@ impl DiscoveryProvider for TcpConnectProvider {
             for ip in hosts {
                 let permit_pool = semaphore.clone();
                 let netbios_pool = netbios_slots.clone();
+                let selected_ports = ports.clone();
                 let tx = sender.clone();
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
                     let started = std::time::Instant::now();
-                    let open_ports = scan_tcp_ports(ip, &ports, TCP_CONNECT_TIMEOUT).await;
+                    let open_ports = scan_tcp_ports(ip, &selected_ports, TCP_CONNECT_TIMEOUT).await;
 
                     if !open_ports.is_empty() {
                         let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
