@@ -259,6 +259,7 @@ impl DiscoveryProvider for TcpConnectProvider {
 
             for ip in hosts {
                 let permit_pool = semaphore.clone();
+                let netbios_pool = netbios_slots.clone();
                 let tx = sender.clone();
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
@@ -266,7 +267,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     let open_ports = scan_tcp_ports(ip, PORTS, TCP_CONNECT_TIMEOUT).await;
 
                     if !open_ports.is_empty() {
-                        let (hostname, hostname_source) = resolve_hostname(ip, netbios_slots).await;
+                        let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
 
                         let _ = tx.send(ScanEvent::DeviceFound(Device {
                             ip,
