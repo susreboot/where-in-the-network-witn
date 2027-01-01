@@ -246,6 +246,7 @@ impl DiscoveryProvider for TcpConnectProvider {
     fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
         let networks = request.networks;
         let ports = request.tcp_ports;
+        let cancel = request.cancel;
         std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -276,6 +277,10 @@ impl DiscoveryProvider for TcpConnectProvider {
                 )));
                 return;
             }
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                let _ = sender.send(ScanEvent::Cancelled);
+                return;
+            }
             // Neighbor-cache observations are an independent discovery source.
             let neighbors_before = read_arp_cache();
             for (ip, mac) in neighbors_before.iter() {
@@ -295,6 +300,7 @@ impl DiscoveryProvider for TcpConnectProvider {
 
             for ip in hosts {
                 let permit_pool = semaphore.clone();
+                if cancel.load(std::sync::atomic::Ordering::Relaxed) { break; }
                 let netbios_pool = netbios_slots.clone();
                 let selected_ports = ports.clone();
                 let tx = sender.clone();
@@ -323,7 +329,28 @@ impl DiscoveryProvider for TcpConnectProvider {
                 });
             }
 
-            while tasks.join_next().await.is_some() {}
+            let mut was_cancelled = false;
+            loop {
+                tokio::select! {
+                    result = tasks.join_next() => {
+                        if result.is_none() { break; }
+                    }
+                    _ = tokio::time::sleep(Duration::from_millis(50)) => {
+                        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                            was_cancelled = true;
+                            tasks.abort_all();
+                            while tasks.join_next().await.is_some() {}
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if cancel.load(std::sync::atomic::Ordering::Relaxed) { was_cancelled = true; }
+            if was_cancelled {
+                let _ = sender.send(ScanEvent::Cancelled);
+                return;
+            }
 
             // TCP probes often populate the local ARP/neighbor cache. Enrich
             // discovered hosts from that cache without sending separate probes.
