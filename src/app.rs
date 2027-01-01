@@ -109,6 +109,7 @@ pub struct WitnApp {
     error: Option<String>,
     selected: Option<Ipv4Addr>,
     completed: bool,
+    noc_open: bool,
     settings_open: bool,
     meraki_api_key: String,
     meraki_organization_id: String,
@@ -417,7 +418,13 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
                 ui.add_space(12.0);
-                ui.horizontal(|ui| { draw_icon(ui, 0, CYAN); ui.label(egui::RichText::new("Overview").size(13.0).strong().color(CYAN)); });
+                if ui.selectable_label(!self.noc_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open { CYAN } else { WHITE })).clicked() {
+                    self.noc_open = false;
+                }
+                ui.add_space(10.0);
+                if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { CYAN } else { WHITE })).clicked() {
+                    self.noc_open = true;
+                }
                 ui.add_space(10.0);
                 ui.horizontal(|ui| { draw_icon(ui, 1, WHITE); ui.label(egui::RichText::new("Device discovery").size(13.0).color(WHITE)); });
                 ui.add_space(10.0);
@@ -441,6 +448,57 @@ impl eframe::App for WitnApp {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+            if self.noc_open {
+                ui.horizontal(|ui| {
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new("Network Operations Center").size(25.0).strong().color(WHITE));
+                        ui.label(egui::RichText::new("A live operational view of discovered network assets.")
+                            .size(12.0).color(MUTED));
+                    });
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(egui::RichText::new(if self.scanning { "●  SCAN IN PROGRESS" } else if self.completed { "●  SCAN COMPLETE" } else { "●  AWAITING SCAN" })
+                            .size(10.0).strong().color(if self.scanning { CYAN } else { GREEN }));
+                    });
+                });
+                ui.add_space(18.0);
+                ui.columns(3, |columns| {
+                    Self::metric(&mut columns[0], "Discovered devices", self.devices.len().to_string(), "Visible to current scan");
+                    Self::metric(&mut columns[1], "Scan progress", format!("{}/{}", self.checked, self.total), "Addresses checked");
+                    let identified = self.devices.iter().filter(|device| device.mac_address.is_some()).count();
+                    Self::metric(&mut columns[2], "MAC identified", identified.to_string(), "Local neighbor-cache matches");
+                });
+                ui.add_space(18.0);
+                egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                    .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
+                        draw_discovered_topology(ui, &self.devices, &self.network);
+                    });
+                ui.add_space(18.0);
+                ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(CYAN));
+                egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                    .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
+                        egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
+                            egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN PORTS"] {
+                                    ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                                }
+                                ui.end_row();
+                                for device in &self.devices {
+                                    ui.label(device.ip.to_string());
+                                    ui.label(device.hostname.as_deref().unwrap_or("Unknown"));
+                                    ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
+                                    ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                                    ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
+                                        device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
+                                    });
+                                    ui.end_row();
+                                }
+                            });
+                        });
+                    });
+                ui.add_space(10.0);
+                ui.label(egui::RichText::new("Topology links currently represent scan-range grouping, not confirmed physical connections. LLDP-based infrastructure links will be layered in as device observations become available.")
+                    .size(10.0).color(MUTED));
+            } else {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new("Network overview").size(25.0).strong().color(WHITE));
@@ -723,6 +781,7 @@ impl eframe::App for WitnApp {
                 ui.label(egui::RichText::new("Credentials are used for this query only and are not written to disk. This initial milestone exposes SNMP GET requests only; it does not change device configuration.")
                     .size(10.0).color(MUTED));
             });
+            }
             });
         });
 
