@@ -85,6 +85,10 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 5. Add Cisco Catalyst Center, Fortinet, Palo Alto, Ubiquiti, Ruckus, and Extreme integrations where supported APIs and authentication are available.
 6. CSV export, Windows packaging, installer, icons, and automated release builds.
 
+## Interface themes
+
+- Light and dark themes use egui's supported `Visuals` background and widget styling APIs for consistent text and control contrast across the supported egui version.
+
 ## Technology
 
 - Rust
