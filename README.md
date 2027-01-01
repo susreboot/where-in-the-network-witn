@@ -55,7 +55,17 @@ Install Nmap separately on Windows and ensure nmap.exe is available on PATH. Run
 
 The initial SNMPv3 panel performs a manual, read-only query against one IP address using SNMPv3 USM AuthPriv (SHA-256 authentication and AES-128 privacy) on UDP port 161. It retrieves the standard system group values: system name, description, object identifier, and uptime. The UI does not save credentials to disk, and the discovery module exposes GET requests only. Configure a dedicated least-privilege SNMPv3 account on each managed device and ensure UDP/161 is permitted from the workstation. The interface inventory performs bounded GETNEXT walks of standard IF-MIB columns. Some devices restrict table access or omit optional values; missing values are shown as unavailable. Interface speed is the standard ifSpeed value and may be capped at 4,294,967,295 bits per second on interfaces faster than 4 Gbps. VLAN discovery currently reports configured VLAN names and per-port PVID observations where Q-BRIDGE-MIB is exposed; this is not a complete tagged/untagged membership map. LLDP neighbor data is read from LLDP-MIB and is available only when LLDP is enabled and the device exposes the remote systems table. Local port values are reported as interface indexes, not guaranteed friendly interface names. CDP remains future work. Credentials currently exist in application memory while the query runs; secure OS credential storage and memory-hardening are future work.
 
-## Appearance\n\nUse the top-bar theme control to cycle through **Dark**, **Light**, and **Neon Cyber** appearances while WITN is running. Dark remains the default. Neon Cyber uses a deep navy palette, bright cyan primary accents, dark blue surfaces, and a restrained cyan grid backdrop. The palette is adapted to egui's native desktop controls; browser-only effects such as particle animation, CSS glow, and responsive web breakpoints are intentionally not simulated. Theme selection currently applies to the active session; persistent theme preferences are planned for a later settings-storage milestone.\n\n## Application settings and credentials
+## Appearance\n\nUse the top-bar theme control to cycle through **Dark**, **Light**, and **Neon Cyber** appearances while WITN is running. Dark remains the default. Neon Cyber uses a deep navy palette, bright cyan primary accents, dark blue surfaces, and a restrained cyan grid backdrop. The palette is adapted to egui's native desktop controls; browser-only effects such as particle animation, CSS glow, and responsive web breakpoints are intentionally not simulated. Theme selection is saved locally and restored on the next launch. The same preferences file also remembers inventory search text, TCP port filter, hostname/open-port filter, and sort selection.\n\n## Local user preferences
+
+WITN automatically saves the selected appearance (Dark, Light, or Neon Cyber) and inventory view settings (search text, TCP port filter, hostname/open-port filter, and sort order). Preferences are restored at startup and stored locally in:
+
+```
+%LOCALAPPDATA%\\WITN\\preferences.json
+```
+
+If `LOCALAPPDATA` is unavailable, WITN falls back to `%APPDATA%` and then the current user's home directory. The file contains display and filter preferences only. API credentials are not written to this file; saved secrets remain in Windows Credential Manager. Preferences are not synchronized between computers.
+
+## Application settings and credentials
 
 The settings panel includes configuration entry points for Cisco Meraki Dashboard, Juniper Mist, and HPE Aruba Central. On Windows, the credential actions store the following secrets in the current user's Windows Credential Manager using the Rust `keyring` library:
 
@@ -115,7 +125,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] In-app Help / About with getting-started guidance, discovery limitations, and troubleshooting.
 
 ### Stage 2 — Finish core usability and polish
-- [ ] Persist user preferences, including theme and inventory view settings.
+- [x] Persist user preferences, including theme and inventory view settings.
 - [x] Add a selectable Neon Cyber theme alongside Dark and Light, with deep navy surfaces, cyan primary accents, and a subtle grid backdrop.
 - [x] Remove duplicate workspace navigation and redundant Settings entry points.
 - [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
