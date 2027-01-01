@@ -159,6 +159,7 @@ pub struct WitnApp {
     nmap_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
     nmap_notice: Option<String>,
     history_open: bool,
+    help_open: bool,
     history_entries: Vec<crate::history::HistoryEntry>,
     history_selected: Option<i64>,
     history_devices: Vec<Device>,
@@ -642,6 +643,21 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
     }
 }
 
+impl WitnApp {
+    fn help_section(ui: &mut egui::Ui, title: &str, items: &[(&str, &str)]) {
+        egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+            .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
+                ui.label(egui::RichText::new(title).size(13.0).strong().color(cyan()));
+                ui.add_space(8.0);
+                for (heading, description) in items {
+                    ui.label(egui::RichText::new(*heading).size(11.0).strong().color(white()));
+                    ui.label(egui::RichText::new(*description).size(11.0).color(muted()));
+                    ui.add_space(8.0);
+                }
+            });
+    }
+}
+
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
@@ -675,7 +691,7 @@ impl eframe::App for WitnApp {
                 ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(muted()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(egui::RichText::new("LOCAL SCAN ENGINE").size(10.0).strong().color(green()));
-                    ui.label(egui::RichText::new("v0.1.0  /  PREVIEW").size(10.0).color(muted()));
+                    ui.label(egui::RichText::new(format!("v{}  /  PREVIEW", env!("CARGO_PKG_VERSION"))).size(10.0).color(muted()));
                 });
             });
         });
@@ -687,7 +703,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(muted()));
                 ui.add_space(12.0);
-                if ui.selectable_label(!self.noc_open && !self.history_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
+                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
                     self.noc_open = false;
                     self.history_open = false;
                 }
@@ -695,21 +711,30 @@ impl eframe::App for WitnApp {
                 if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { cyan() } else { white() })).clicked() {
                     self.noc_open = true;
                     self.history_open = false;
+                    self.help_open = false;
                 }
                 ui.add_space(10.0);
-                if ui.selectable_label(!self.noc_open && !self.history_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
+                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
                     self.noc_open = false;
                     self.history_open = false;
+                    self.help_open = false;
                 }
                 ui.add_space(10.0);
                 if ui.selectable_label(self.history_open, egui::RichText::new("Scan history").size(13.0).color(if self.history_open { cyan() } else { white() })).clicked() {
                     self.history_open = true;
                     self.noc_open = false;
+                    self.help_open = false;
                     self.history_error = None;
                     match crate::history::list_scans() {
                         Ok(entries) => self.history_entries = entries,
                         Err(message) => self.history_error = Some(message),
                     }
+                }
+                ui.add_space(10.0);
+                if ui.selectable_label(self.help_open, egui::RichText::new("Help / About").size(13.0).color(if self.help_open { cyan() } else { white() })).clicked() {
+                    self.help_open = true;
+                    self.noc_open = false;
+                    self.history_open = false;
                 }
                 ui.add_space(10.0);
                 if ui.selectable_label(self.settings_open, egui::RichText::new("Settings").size(13.0).color(if self.settings_open { cyan() } else { white() })).clicked() {
@@ -730,7 +755,59 @@ impl eframe::App for WitnApp {
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            if self.history_open {
+            if self.help_open {
+                ui.label(egui::RichText::new("Help / About").size(25.0).strong().color(white()));
+                ui.label(egui::RichText::new("A practical guide to WITN discovery, results, and common issues.").size(12.0).color(muted()));
+                ui.add_space(16.0);
+                egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+                    .corner_radius(egui::CornerRadius::same(10)).inner_margin(18.0).show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("WITN").size(28.0).strong().color(cyan()));
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new("Where in the Network").size(17.0).strong().color(white()));
+                                ui.label(egui::RichText::new(format!("Version {}  |  Preview", env!("CARGO_PKG_VERSION"))).size(11.0).color(muted()));
+                                ui.label(egui::RichText::new("Know what's connected.").size(12.0).color(muted()));
+                            });
+                        });
+                        ui.add_space(8.0);
+                        ui.label("WITN is a local-first network discovery utility. It helps operators collect and review basic device observations from IPv4 networks they are authorized to assess.");
+                        ui.hyperlink_to("WITN source code on GitHub", "https://github.com/susreboot/where-in-the-network-witn");
+                    });
+                ui.add_space(12.0);
+                ui.columns(2, |columns| {
+                    Self::help_section(&mut columns[0], "Getting started", &[
+                        ("1. Enter targets", "Use IPv4 addresses or CIDR ranges. Multiple ranges can be separated by a comma, semicolon, or new line."),
+                        ("2. Choose TCP ports", "Leave the port field blank to use the built-in common-port set, or enter a comma/space-separated list of ports."),
+                        ("3. Run a scan", "Start discovery and watch progress. Cancel stops outstanding native TCP probes and retains devices already found."),
+                        ("4. Review results", "Search, filter, sort, select a device for details, copy observations, or export the current inventory to CSV."),
+                    ]);
+                    Self::help_section(&mut columns[1], "Understanding results", &[
+                        ("Unknown hostname", "A name may be unavailable when reverse DNS and the Windows NetBIOS fallback return no result. A MAC address does not reveal a computer name."),
+                        ("MAC and manufacturer", "MAC addresses usually come from the local neighbor cache and may be unavailable across routed networks. Manufacturer matching uses a limited built-in OUI list."),
+                        ("Open ports", "A listed port accepted a TCP connection during the scan. No listed ports does not prove a host is offline or unused."),
+                        ("Topology", "Subnet groupings organize scan results; they are not verified physical links. LLDP neighborhood data is shown only when the queried device exposes it."),
+                    ]);
+                });
+                ui.add_space(12.0);
+                ui.columns(2, |columns| {
+                    Self::help_section(&mut columns[0], "Troubleshooting", &[
+                        ("No devices found", "Confirm the target CIDR, local routing, firewall rules, and selected TCP ports. Network ACLs and host firewalls may block probes. Try a known reachable address and an expected listening port."),
+                        ("Nmap is unavailable", "Install Nmap separately and ensure nmap.exe is on PATH. Restart WITN after changing PATH. OS fingerprinting may require Npcap and elevated privileges."),
+                        ("SNMPv3 times out", "Verify the target IP, UDP/161 reachability, username, SHA-256 authentication, AES-128 privacy, and device-side SNMPv3 permissions. Use a least-privilege read-only account."),
+                    ]);
+                    Self::help_section(&mut columns[1], "History and exports", &[
+                        ("Scan history", "History is stored locally at %LOCALAPPDATA%\\WITN\\history.db for the current Windows user. It is not synchronized by WITN."),
+                        ("CSV export", "Use the export button and choose a writable destination in the Save dialog. If saving fails, check folder permissions, available disk space, and whether the destination file is open or locked."),
+                        ("Cancelled scans", "A cancelled native scan keeps the observations collected so far and records the scan status as Cancelled."),
+                    ]);
+                });
+                ui.add_space(12.0);
+                egui::Frame::new().fill(panel_alt()).stroke(egui::Stroke::new(1.0, border()))
+                    .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
+                        ui.label(egui::RichText::new("AUTHORIZED USE").size(10.0).strong().color(warning()));
+                        ui.label("Only scan networks and address ranges you own or are explicitly authorized to assess. WITN performs limited, read-only discovery checks; it does not bypass segmentation, exploit systems, or prove that an unresponsive address is unused.");
+                    });
+            } else if self.history_open {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(egui::RichText::new("Scan history").size(25.0).strong().color(white()));
