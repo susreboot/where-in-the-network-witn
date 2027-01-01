@@ -110,3 +110,7 @@ MIT. See [LICENSE](LICENSE) once added.
 
 - A central integrations settings area with session-only credential fields for Cisco Meraki, Juniper Mist, and HPE Aruba Central.
 - Planned connector targets include Cisco Catalyst Center, Fortinet FortiManager/FortiGate, Palo Alto Panorama, Ubiquiti UniFi, Ruckus, and ExtremeCloud IQ.
+
+
+### Theme contrast improvements
+The light theme uses darker foreground colors for device-map labels and port badges, stronger borders around device cards, and a high-contrast credential-vault label. Credential security explanatory text is also rendered with the primary text color for readability. Dark-theme port badge colors remain tuned for dark surfaces.
