@@ -673,7 +673,7 @@ impl eframe::App for WitnApp {
                                 }
                                 ui.end_row();
                                 for entry in entries {
-                                    ui.label(chrono::DateTime::from_timestamp(entry.scanned_at, 0).map(|value| value.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_else(|| "Unknown date".to_string()));
+                                    ui.label(chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0).map(|value| value.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_else(|| "Unknown date".to_string()));
                                     ui.label(entry.targets.replace("\n", ", "));
                                     ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
                                     ui.label(entry.device_count.to_string());
