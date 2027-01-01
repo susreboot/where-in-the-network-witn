@@ -284,14 +284,14 @@ pub fn export_noc_html(
     let mut rows = String::new();
     for device in devices {
         rows.push_str(&format!(
-            "<tr><td class=\"mono\">{}</td><td>{}</td><td class=\"mono\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            "<tr><td class=\"mono\">{}</td><td>{}</td><td class=\"mono\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
             device.ip,
             html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
             html_escape(device.mac_address.as_deref().unwrap_or("—")),
             html_escape(device.manufacturer.as_deref().unwrap_or("Unknown")),
             html_escape(&format!("{} ({})", device.device_type.as_deref().unwrap_or("Unclassified"), device.device_type_source.as_deref().unwrap_or("no source"))),
             html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
-            html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
+            html_escape(&format!("{} ({})", device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"), device.os_fingerprint_source.as_deref().unwrap_or("source unavailable"))),
             device.response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
             device.icmp_response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
             html_escape(&device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))
@@ -461,7 +461,7 @@ pub fn export_noc_pdf(
                 device.manufacturer.as_deref().unwrap_or("Unknown").chars().take(15).collect(),
                 device.device_type.as_deref().unwrap_or("Unclassified").chars().take(16).collect(),
                 if device.open_ports.is_empty() { "—".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
-                device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted").chars().take(24).collect(),
+                format!("{} [{}]", device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"), device.os_fingerprint_source.as_deref().unwrap_or("unknown")).chars().take(24).collect(),
                 device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
                 device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
                 device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(","),
