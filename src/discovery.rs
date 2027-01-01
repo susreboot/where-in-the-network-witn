@@ -11,6 +11,8 @@ pub struct Device {
     pub manufacturer: Option<String>,
     pub open_ports: Vec<u16>,
     pub response_ms: Option<u128>,
+    #[serde(default)]
+    pub icmp_response_ms: Option<u128>,
     pub os_fingerprint: Option<String>,
     pub os_accuracy: Option<u8>,
     pub services: Vec<String>,
@@ -33,6 +35,8 @@ pub struct DiscoveryRequest {
     pub networks: Vec<Ipv4Net>,
     /// TCP ports selected for this scan.
     pub tcp_ports: Vec<u16>,
+    /// Whether to send one bounded ICMP echo request per target.
+    pub icmp_enabled: bool,
     pub cancel: Arc<AtomicBool>,
 }
 
