@@ -77,14 +77,18 @@ cargo run --release
 
 Only scan networks and address ranges you own or are explicitly authorized to assess. The initial version performs a limited set of TCP connection checks and does not attempt exploitation, authentication, or intrusive service testing.
 
+## Local scan history
+
+Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%\\WITN\\history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, open TCP ports, and any available OS/service enrichment. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Comparison, deletion/retention controls, and export are planned follow-up features.
+
 ## Roadmap
 
-1. Expand the provider-oriented discovery engine with ICMP and additional independent host-discovery strategies, configurable UDP scanning, and richer per-method evidence reporting. The current milestone step adds configurable TCP ports and independent ARP-cache observations.
-2. Add vendor connection tests and read-only inventory retrieval for Meraki, Juniper Mist, and Aruba Central.
-3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
-4. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
-5. Add Cisco Catalyst Center, Fortinet, Palo Alto, Ubiquiti, Ruckus, and Extreme integrations where supported APIs and authentication are available.
-6. CSV export, Windows packaging, installer, icons, and automated release builds.
+1. Complete core application workflows: scan history, historical comparison, cancellation, inventory search/filter/sort, device details, and CSV export. The first scan-history milestone now saves completed scan snapshots locally in SQLite.
+2. Polish the application experience, persist preferences, and finish usability and help/documentation.
+3. Expand native discovery with configurable TCP/UDP, optional ICMP, improved fingerprinting, and device classification.
+4. Expand SNMPv3 inventory and infrastructure topology, including IP addressing, VLAN/port mapping, and verified reciprocal LLDP links.
+5. Implement read-only integrations for Meraki, Juniper Mist, and Aruba Central, then consider additional vendors.
+6. Add further vendor integrations, NOC monitoring/reporting, scheduled scans, Windows packaging, installer, and automated release builds.
 
 ## Interface themes
 
