@@ -393,8 +393,8 @@ pub fn export_noc_pdf(
     for (i, label) in ["TCP port responded", "ICMP echo replied", "DNS / NTP UDP response", "MAC in neighbor cache", "IP observed only"].iter().enumerate() {
         add(&mut summary, 42.0 + i as f32 * 150.0, 205.0, 8.0, format!("• {label}"), (65,82,98));
     }
-    add(&mut summary, 42.0, 105.0, 8.0, "Scan-range grouping is inferred from the target list, not verified physical topology. A missing response does not prove a device is offline.", (100,112,124));
-    add(&mut summary, 42.0, 88.0, 8.0, "Only scan networks you are authorized to assess.", (100,112,124));
+    add(&mut summary, 42.0, 105.0, 8.0, "Scan-range grouping is inferred from the target list, not verified physical topology. A missing response does not prove a device is offline.".into(), (100,112,124));
+    add(&mut summary, 42.0, 88.0, 8.0, "Only scan networks you are authorized to assess.".into(), (100,112,124));
     pages.push(summary);
 
     let groups = report_map_groups(devices, targets);
@@ -470,7 +470,7 @@ pub fn export_noc_pdf(
             }
             row_y -= 17.0;
         }
-        add(&mut page, 36.0, 30.0, 7.0, "Response times are probe observations, not service-health measurements. OS fingerprints are estimates.", (100,112,124));
+        add(&mut page, 36.0, 30.0, 7.0, "Response times are probe observations, not service-health measurements. OS fingerprints are estimates.".into(), (100,112,124));
         pages.push(page);
     }
 
