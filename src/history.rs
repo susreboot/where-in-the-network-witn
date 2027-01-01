@@ -315,7 +315,7 @@ h2{{font-size:19px;margin:4px 0 18px}}.metrics{{display:grid;grid-template-colum
 .details{{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}}
 .detail{{padding:7px 0;min-width:0}}.detail label{{display:block;color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.8px}}.detail strong{{display:block;overflow-wrap:anywhere;font-size:12px}}
 .legend{{display:flex;gap:18px;flex-wrap:wrap;margin:20px 0;color:var(--muted);font-size:11px}}.legend i,.dot{{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}}
-.tcp{{background:#159b67}}.icmp{{background:#d38a22}}.mac{{background:#078fbd}}.ip{{background:#8794a3}}
+.tcp{{background:#159b67}}.icmp{{background:#d38a22}}.mac{{background:#078fbd}}.ip{{background:#8794a3}}.udp{{background:#aa78e6}}
 .page-break{{break-before:page;page-break-before:always}}.map-page,.inventory-page{{padding:38px 44px 42px;min-height:95vh}}
 .page-heading{{display:flex;justify-content:space-between;align-items:end;border-bottom:2px solid var(--teal);padding-bottom:14px;margin-bottom:20px;gap:18px}}
 .page-heading h2{{font-size:22px;margin:4px 0 0}}.page-heading p{{color:var(--muted);font-size:11px;margin:0;text-align:right}}
@@ -342,7 +342,7 @@ footer{{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;color:
 <div class="cover-meta"><span>Generated <b>{generated}</b></span><span>Scan status <b>{status}</b></span><span>Report type <b>Discovery summary</b></span></div></section>
 <section class="content"><div class="section-kicker">01 / Executive summary</div><h2>Network overview</h2>
 <div class="metrics"><div class="metric"><strong>{devices}</strong><span>Discovered devices</span></div><div class="metric"><strong>{checked} / {total}</strong><span>Addresses checked</span></div><div class="metric"><strong>{identified}</strong><span>MAC addresses observed</span></div><div class="metric"><strong>{gateway_count}</strong><span>Default gateway detected</span></div></div>
-<div class="details"><div class="detail"><label>Scan status</label><strong>{status}</strong></div><div class="detail"><label>Default gateway</label><strong>{gateway}</strong></div><div class="detail"><label>Target ranges</label><strong>{targets}</strong></div><div class="detail"><label>Observation scope</label><strong>TCP, optional ICMP, local neighbor cache</strong></div></div>
+<div class="details"><div class="detail"><label>Scan status</label><strong>{status}</strong></div><div class="detail"><label>Default gateway</label><strong>{gateway}</strong></div><div class="detail"><label>Target ranges</label><strong>{targets}</strong></div><div class="detail"><label>Observation scope</label><strong>TCP, optional ICMP, DNS/NTP UDP, local neighbor cache</strong></div></div>
 <div class="legend"><span><i class="tcp"></i>TCP response</span><span><i class="icmp"></i>ICMP reply</span><span><i class="mac"></i>MAC observed</span><span><i class="ip"></i>IP observed only</span><span><i class="udp"></i>DNS / NTP UDP response</span></div>
 <footer>WITN reports best-effort observations. Scan-range grouping is inferred from the target ranges and does not represent verified physical links. A missing response does not establish that a device is offline. Only scan networks you are authorized to assess.</footer></section>
 <section class="map-page page-break"><div class="page-heading"><div><div class="section-kicker">02 / Scan topology listing</div><h2>Scan-range inventory map</h2></div><p>{devices} devices · {groups_count} scan group(s)<br>Groups reflect supplied target ranges, not physical links.</p></div>{map_sections}
@@ -390,8 +390,8 @@ pub fn export_noc_pdf(
     add(&mut summary, 42.0, 300.0, 10.0, format!("Target ranges: {}", targets), (35,52,67));
     add(&mut summary, 42.0, 278.0, 10.0, format!("Default gateway: {}", gateway.map(|v| v.to_string()).unwrap_or_else(|| "Unavailable".into())), (35,52,67));
     add(&mut summary, 42.0, 230.0, 9.0, "EVIDENCE LEGEND".into(), (8,127,140));
-    for (i, label) in ["TCP port responded", "ICMP echo replied", "MAC in neighbor cache", "IP observed only"].iter().enumerate() {
-        add(&mut summary, 42.0 + i as f32 * 190.0, 205.0, 9.0, format!("• {label}"), (65,82,98));
+    for (i, label) in ["TCP port responded", "ICMP echo replied", "DNS / NTP UDP response", "MAC in neighbor cache", "IP observed only"].iter().enumerate() {
+        add(&mut summary, 42.0 + i as f32 * 150.0, 205.0, 8.0, format!("• {label}"), (65,82,98));
     }
     add(&mut summary, 42.0, 105.0, 8.0, "Scan-range grouping is inferred from the target list, not verified physical topology. A missing response does not prove a device is offline.", (100,112,124));
     add(&mut summary, 42.0, 88.0, 8.0, "Only scan networks you are authorized to assess.", (100,112,124));
