@@ -198,6 +198,144 @@ pub fn export_inventory_csv(devices: &[Device]) -> String {
     output
 }
 
+
+
+fn html_escape(value: &str) -> String {
+    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        .replace('"', "&quot;").replace('\'', "&#39;")
+}
+
+fn noc_report_lines(
+    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
+    checked: usize, total: usize, status: &str,
+) -> Vec<String> {
+    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
+    let mut lines = vec![
+        "WITN - NETWORK OPERATIONS CENTER".to_string(),
+        format!("Generated: {}", chrono::Utc::now().to_rfc3339()),
+        format!("Scan status: {status}"),
+        format!("Target ranges: {targets}"),
+        format!("Addresses checked: {checked} / {total}"),
+        format!("Default gateway: {}", gateway.map(|ip| ip.to_string()).unwrap_or_else(|| "Unavailable".into())),
+        format!("Discovered devices: {}    MAC identified: {identified}", devices.len()),
+        String::new(),
+        "NETWORK ASSET INVENTORY".to_string(),
+        "IP | Hostname | MAC | Manufacturer | TCP ports | OS | TCP ms | ICMP ms".to_string(),
+        "-".repeat(110),
+    ];
+    for device in devices {
+        lines.push(format!(
+            "{} | {} | {} | {} | {} | {} | {} | {}",
+            device.ip,
+            device.hostname.as_deref().unwrap_or("-"),
+            device.mac_address.as_deref().unwrap_or("-"),
+            device.manufacturer.as_deref().unwrap_or("-"),
+            if device.open_ports.is_empty() { "-".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
+            device.os_fingerprint.as_deref().unwrap_or("-"),
+            device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
+            device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
+        ));
+    }
+    if devices.is_empty() { lines.push("No devices were discovered in this scan.".into()); }
+    lines
+}
+
+pub fn export_noc_html(
+    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
+    checked: usize, total: usize, status: &str,
+) -> String {
+    let generated = chrono::Utc::now().to_rfc3339();
+    let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
+    let mut rows = String::new();
+    for device in devices {
+        rows.push_str(&format!(
+            "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            html_escape(&device.ip.to_string()),
+            html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
+            html_escape(device.mac_address.as_deref().unwrap_or("Unavailable")),
+            html_escape(device.manufacturer.as_deref().unwrap_or("Unknown")),
+            html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
+            html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
+            device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
+            device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
+        ));
+    }
+    if rows.is_empty() { rows.push_str("<tr><td colspan=\"8\">No devices were discovered in this scan.</td></tr>"); }
+    format!(r#"<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WITN NOC Report</title><style>
+:root{{color-scheme:light;--ink:#17212b;--muted:#526273;--line:#d7e0e8;--accent:#087f8c;}}
+*{{box-sizing:border-box}}body{{font:14px/1.45 "Segoe UI",Arial,sans-serif;color:var(--ink);margin:32px;background:#f4f7f9}}
+main{{max-width:1400px;margin:auto;background:white;padding:32px;border:1px solid var(--line);border-radius:12px}}
+header{{border-bottom:3px solid var(--accent);padding-bottom:18px;margin-bottom:24px}}h1{{margin:0;font-size:26px}}.sub{{color:var(--muted);margin-top:6px}}
+.metrics{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}}
+.metric{{border:1px solid var(--line);border-radius:8px;padding:14px}}.metric strong{{display:block;font-size:22px;color:var(--accent)}}
+table{{width:100%;border-collapse:collapse;font-size:12px}}th,td{{padding:9px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}}
+th{{background:#eaf2f5;color:#263b49;position:sticky;top:0}}.table-wrap{{overflow-x:auto}}footer{{margin-top:24px;color:var(--muted);font-size:11px}}
+@media print{{body{{margin:0;background:white}}main{{max-width:none;border:0;border-radius:0;padding:12mm}}.metrics{{break-inside:avoid}}tr{{break-inside:avoid}}thead{{display:table-header-group}}}}
+</style></head><body><main><header><h1>WITN | Network Operations Center</h1><div class="sub">Know what's connected. Generated {generated}</div></header>
+<div class="metrics"><div class="metric"><strong>{devices}</strong>Discovered devices</div><div class="metric"><strong>{checked} / {total}</strong>Addresses checked</div><div class="metric"><strong>{identified}</strong>MAC identified</div></div>
+<p><b>Scan status:</b> {status}<br><b>Target ranges:</b> {targets}<br><b>Default gateway:</b> {gateway}</p>
+<h2>Network asset inventory</h2><div class="table-wrap"><table><thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>Open TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th></tr></thead><tbody>{rows}</tbody></table></div>
+<footer>WITN report contains scan observations, not a guarantee of device health or verified physical topology. Only scan networks you are authorized to assess.</footer></main></body></html>"#,
+        generated=html_escape(&generated), devices=devices.len(), checked=checked, total=total,
+        identified=identified, status=html_escape(status), targets=html_escape(targets),
+        gateway=html_escape(&gateway.map(|ip| ip.to_string()).unwrap_or_else(|| "Unavailable".into())),
+        rows=rows)
+}
+
+fn pdf_escape(value: &str) -> String {
+    value.chars().map(|ch| match ch {
+        '(' => "\\(".to_string(), ')' => "\\)".to_string(), '\\' => "\\\\".to_string(),
+        c if c.is_ascii() && !c.is_control() => c.to_string(),
+        _ => "?".to_string(),
+    }).collect()
+}
+
+pub fn export_noc_pdf(
+    devices: &[Device], targets: &str, gateway: Option<std::net::Ipv4Addr>,
+    checked: usize, total: usize, status: &str,
+) -> Vec<u8> {
+    let lines = noc_report_lines(devices, targets, gateway, checked, total, status);
+    let pages: Vec<Vec<String>> = lines.chunks(58).map(|chunk| chunk.to_vec()).collect();
+    let mut objects: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".into(),
+        String::new(),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),
+    ];
+    let mut page_ids = Vec::new();
+    for page_lines in pages {
+        let page_id = objects.len() + 1;
+        let content_id = page_id + 1;
+        page_ids.push(format!("{page_id} 0 R"));
+        let mut stream = String::from("BT\n/F1 8 Tf\n42 800 Td\n");
+        for (index, line) in page_lines.iter().enumerate() {
+            if index == 0 { stream.push_str("/F1 13 Tf\n"); }
+            else if index == 8 { stream.push_str("/F1 10 Tf\n"); }
+            else if index == 9 { stream.push_str("/F1 7 Tf\n"); }
+            else { stream.push_str("/F1 8 Tf\n"); }
+            stream.push_str(&format!("({}) Tj\n0 -13 Td\n", pdf_escape(line)));
+        }
+        stream.push_str("ET");
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents {content_id} 0 R >>"));
+        objects.push(format!("<< /Length {} >>\nstream\n{}\nendstream", stream.as_bytes().len(), stream));
+    }
+    objects[1] = format!("<< /Type /Pages /Kids [{}] /Count {} >>", page_ids.join(" "), page_ids.len());
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    let mut offsets = vec![0usize];
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", index + 1, object).as_bytes());
+    }
+    let xref = pdf.len();
+    pdf.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for offset in offsets.iter().skip(1) {
+        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF", objects.len() + 1).as_bytes());
+    pdf
+}
+
 pub fn export_noc_csv(
     devices: &[Device],
     targets: &str,
