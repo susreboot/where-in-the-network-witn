@@ -79,7 +79,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Local scan history
 
-Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%\\WITN\\history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, open TCP ports, and any available OS/service enrichment. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Comparison, deletion/retention controls, and export are planned follow-up features.
+Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%\\WITN\\history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, and open TCP ports. The current snapshot captures the native scan results; later Nmap enrichment is not yet written back into an existing history record. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Comparison, deletion/retention controls, and export are planned follow-up features.
 
 ## Roadmap
 
