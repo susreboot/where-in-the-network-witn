@@ -13,3 +13,6 @@ tokio = { version = "1.43", features = ["full"] }
 dns-lookup = "2.0"
 
 snmp2 = { version = "0.5.3", default-features = false, features = ["crypto-rust"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3.6.1", default-features = false, features = ["windows-native"] }
