@@ -2,7 +2,7 @@ use ipnet::Ipv4Net;
 use std::net::Ipv4Addr;
 use std::sync::mpsc::Sender;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Device {
     pub ip: Ipv4Addr,
     pub hostname: Option<String>,
