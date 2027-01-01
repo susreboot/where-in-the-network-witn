@@ -21,6 +21,8 @@ The first milestone includes:
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
 - Read-only IF-MIB interface inventory using bounded SNMP GETNEXT walks: interface description, MAC address, administrative/operational status, MTU, and reported speed.
+- Read-only Q-BRIDGE-MIB VLAN discovery: VLAN IDs/names and observed port PVID assignments.
+- Read-only LLDP-MIB neighbor discovery: remote system name/description, remote port, chassis ID, and local receiving port index.
 - Font-independent vector-drawn interface icons rendered by egui, avoiding missing Unicode icon glyphs.
 
 ## Important discovery limitation
@@ -31,7 +33,7 @@ WITN does not claim that a quiet scan proves an address is unused.
 
 ## SNMPv3 infrastructure discovery
 
-The initial SNMPv3 panel performs a manual, read-only query against one IP address using SNMPv3 USM AuthPriv (SHA-256 authentication and AES-128 privacy) on UDP port 161. It retrieves the standard system group values: system name, description, object identifier, and uptime. The UI does not save credentials to disk, and the discovery module exposes GET requests only. Configure a dedicated least-privilege SNMPv3 account on each managed device and ensure UDP/161 is permitted from the workstation. The interface inventory performs bounded GETNEXT walks of standard IF-MIB columns. Some devices restrict table access or omit optional values; missing values are shown as unavailable. Interface speed is the standard ifSpeed value and may be capped at 4,294,967,295 bits per second on interfaces faster than 4 Gbps. VLAN and LLDP/CDP topology discovery are still future work. Credentials currently exist in application memory while the query runs; secure OS credential storage and memory-hardening are future work.
+The initial SNMPv3 panel performs a manual, read-only query against one IP address using SNMPv3 USM AuthPriv (SHA-256 authentication and AES-128 privacy) on UDP port 161. It retrieves the standard system group values: system name, description, object identifier, and uptime. The UI does not save credentials to disk, and the discovery module exposes GET requests only. Configure a dedicated least-privilege SNMPv3 account on each managed device and ensure UDP/161 is permitted from the workstation. The interface inventory performs bounded GETNEXT walks of standard IF-MIB columns. Some devices restrict table access or omit optional values; missing values are shown as unavailable. Interface speed is the standard ifSpeed value and may be capped at 4,294,967,295 bits per second on interfaces faster than 4 Gbps. VLAN discovery currently reports configured VLAN names and per-port PVID observations where Q-BRIDGE-MIB is exposed; this is not a complete tagged/untagged membership map. LLDP neighbor data is read from LLDP-MIB and is available only when LLDP is enabled and the device exposes the remote systems table. Local port values are reported as interface indexes, not guaranteed friendly interface names. CDP remains future work. Credentials currently exist in application memory while the query runs; secure OS credential storage and memory-hardening are future work.
 
 ## Build
 
@@ -49,7 +51,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 1. Reliable discovery and clear scan-state reporting.
 2. Multi-subnet scanning across directly connected and routed IPv4 networks.
-3. Expand SNMPv3 discovery to IP addressing, VLAN and LLDP neighbor information; add device classification.
+3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
 4. Expanded device identification and manufacturer/OUI coverage.
 5. User-configurable port checks, service hints, topology visualization, and CSV export.
 6. Windows packaging, installer, icons, and automated release builds.
