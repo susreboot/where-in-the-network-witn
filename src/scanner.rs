@@ -284,10 +284,11 @@ mod tests {
 
     #[test]
     fn rejects_aggregate_scans_over_limit() {
-        let networks = super::parse_networks(
+        let error = super::parse_networks(
             "10.0.0.0/20\n10.0.16.0/20\n10.0.32.0/20\n10.0.48.0/20\n10.0.64.0/20"
-        ).expect("individual ranges valid");
-        assert!(super::target_count(&networks) > super::MAX_ADDRESSES_PER_SCAN);
+        ).expect_err("aggregate target count exceeds scan limit");
+        assert!(error.contains("20470 unique addresses"));
+        assert!(error.contains("16384"));
     }
 
     #[test]
