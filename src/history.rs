@@ -297,7 +297,7 @@ pub fn export_noc_html(
             html_escape(&device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))
         ));
     }
-    if rows.is_empty() { rows.push_str("<tr><td colspan=\"9\" class=\"empty\">No devices were discovered.</td></tr>"); }
+    if rows.is_empty() { rows.push_str("<tr><td colspan=\"10\" class=\"empty\">No devices were discovered.</td></tr>"); }
 
     format!(r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -654,6 +654,18 @@ mod tests {
         assert_eq!(result.removed[0].ip, Ipv4Addr::new(192, 168, 1, 20));
         assert_eq!(result.changed.len(), 1);
         assert!(result.changed[0].details.iter().any(|item| item == "Open TCP ports changed"));
+    }
+
+    #[test]
+    fn comparison_reports_device_classification_changes() {
+        let mut older = device([192, 168, 1, 22], vec![22]);
+        older.device_type = Some("Linux / Unix system".into());
+        older.device_type_source = Some("Nmap OS fingerprint".into());
+        let mut newer = older.clone();
+        newer.device_type = Some("Network infrastructure candidate".into());
+        newer.device_type_source = Some("MAC vendor".into());
+        let result = compare_devices(&[older], &[newer]);
+        assert!(result.changed[0].details.iter().any(|item| item == "Device classification changed"));
     }
 
     #[test]
