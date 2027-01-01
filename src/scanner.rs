@@ -10,6 +10,8 @@ use tokio::{net::TcpStream, task::JoinSet, time::timeout};
 pub struct Device {
     pub ip: Ipv4Addr,
     pub hostname: Option<String>,
+    pub mac_address: Option<String>,
+    pub manufacturer: Option<String>,
     pub open_ports: Vec<u16>,
     pub response_ms: Option<u128>,
 }
@@ -18,11 +20,68 @@ pub struct Device {
 pub enum ScanEvent {
     Progress { checked: usize, total: usize },
     DeviceFound(Device),
+    DeviceUpdated(Device),
     Finished,
     Failed(String),
 }
 
 const PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
+/// Read the operating system's neighbor/ARP cache after probes have populated it.
+/// MAC discovery is only expected for devices on the same local Layer-2 segment.
+fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
+    let output = std::process::Command::new(if cfg!(windows) { "arp" } else { "arp" })
+        .arg("-a")
+        .output();
+
+    let Ok(output) = output else { return std::collections::HashMap::new() };
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut entries = std::collections::HashMap::new();
+
+    for line in text.lines() {
+        let mut ip = None;
+        let mut mac = None;
+        for token in line.split_whitespace() {
+            if ip.is_none() {
+                ip = token.parse::<Ipv4Addr>().ok();
+            }
+            if mac.is_none() && is_mac_address(token) {
+                mac = Some(token.replace('-', ":").to_ascii_lowercase());
+            }
+        }
+        if let (Some(ip), Some(mac)) = (ip, mac) {
+            entries.insert(ip, mac);
+        }
+    }
+    entries
+}
+
+fn is_mac_address(value: &str) -> bool {
+    let normalized = value.replace('-', ":");
+    let parts: Vec<&str> = normalized.split(':').collect();
+    parts.len() == 6 && parts.iter().all(|part| part.len() == 2 && u8::from_str_radix(part, 16).is_ok())
+}
+
+/// Small offline vendor map. Unknown prefixes remain explicitly unidentified.
+fn manufacturer_for_mac(mac: &str) -> Option<String> {
+    let prefix = mac.replace('-', ":").to_ascii_uppercase();
+    let prefix = prefix.get(..8)?;
+    let vendor = match prefix {
+        "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" => "Apple",
+        "00:1B:21" | "3C:97:0E" | "A4:4C:C8" => "Intel",
+        "00:14:22" | "18:DB:F2" | "B8:CA:3A" => "Dell",
+        "00:1E:0B" | "3C:D9:2B" | "9C:8E:99" => "HP",
+        "00:1A:11" | "F4:F5:D8" | "3C:5A:B4" => "Google",
+        "00:26:BB" | "78:1F:DB" | "8C:FA:BA" => "Samsung",
+        "00:1A:A0" | "00:1B:54" | "2C:54:91" => "Cisco",
+        "00:15:5D" => "Microsoft Hyper-V",
+        "00:50:56" | "00:0C:29" => "VMware",
+        "B8:27:EB" | "DC:A6:32" | "E4:5F:01" => "Raspberry Pi",
+        "04:18:D6" | "24:A4:3C" | "68:D7:9A" => "Ubiquiti",
+        _ => return None,
+    };
+    Some(vendor.to_string())
+}
+
 
 pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
     let trimmed = input.trim();
@@ -90,6 +149,8 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
                         let _ = tx.send(ScanEvent::DeviceFound(Device {
                             ip,
                             hostname,
+                            mac_address: None,
+                            manufacturer: None,
                             open_ports,
                             response_ms: Some(started.elapsed().as_millis()),
                         }));
@@ -99,6 +160,24 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
             }
 
             while tasks.join_next().await.is_some() {}
+
+            // TCP probes often populate the local ARP/neighbor cache. Enrich
+            // discovered hosts from that cache without sending separate probes.
+            let neighbors = tokio::task::spawn_blocking(read_arp_cache)
+                .await
+                .unwrap_or_default();
+            // The UI already received DeviceFound events, so emit updates for
+            // matching IPs after the neighbor table has been read.
+            for (ip, mac) in neighbors {
+                let _ = sender.send(ScanEvent::DeviceUpdated(Device {
+                    ip,
+                    hostname: None,
+                    manufacturer: manufacturer_for_mac(&mac),
+                    mac_address: Some(mac),
+                    open_ports: Vec::new(),
+                    response_ms: None,
+                }));
+            }
             let _ = sender.send(ScanEvent::Finished);
         });
     });
