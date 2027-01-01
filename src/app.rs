@@ -181,7 +181,7 @@ impl WitnApp {
             "Hostname" => devices.sort_by_key(|d| d.hostname.as_deref().unwrap_or("").to_lowercase()),
             "Manufacturer" => devices.sort_by_key(|d| d.manufacturer.as_deref().unwrap_or("").to_lowercase()),
             "Open ports" => devices.sort_by_key(|d| std::cmp::Reverse(d.open_ports.len())),
-            "Response time" => devices.sort_by_key(|d| d.response_ms.unwrap_or(u32::MAX)),
+            "Response time" => devices.sort_by(|a, b| a.response_ms.cmp(&b.response_ms)),
             _ => devices.sort_by_key(|d| d.ip),
         }
         devices
@@ -1053,7 +1053,7 @@ impl eframe::App for WitnApp {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                         }
                         ui.end_row();
-                        for device in visible_devices {
+                        for device in &visible_devices {
                             ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan()));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
                             ui.label(device.hostname_source.as_deref().unwrap_or("-"));
