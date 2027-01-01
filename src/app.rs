@@ -126,6 +126,9 @@ pub struct WitnApp {
     gateway_checked: bool,
     gateway_ip: Option<Ipv4Addr>,
     light_mode: bool,
+    nmap_busy: bool,
+    nmap_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
+    nmap_notice: Option<String>,
 }
 
 impl WitnApp {
@@ -191,6 +194,36 @@ impl WitnApp {
             self.receiver = Some(receiver);
         }
         if self.scanning { ctx.request_repaint_after(std::time::Duration::from_millis(80)); }
+    }
+
+    fn begin_nmap_scan(&mut self) {
+        match scanner::parse_networks(&self.network) {
+            Ok(networks) => { let (tx, rx) = mpsc::channel(); self.nmap_receiver = Some(rx); self.nmap_busy = true; self.nmap_notice = Some("Nmap is running service and OS fingerprint checks. This may take several minutes.".into()); crate::nmap::start_scan(networks, tx); }
+            Err(message) => self.nmap_notice = Some(message),
+        }
+    }
+
+    fn poll_nmap(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = self.nmap_receiver.take() else { return };
+        match receiver.try_recv() {
+            Ok(Ok(found)) => {
+                let count = found.len();
+                for incoming in found {
+                    if let Some(existing) = self.devices.iter_mut().find(|device| device.ip == incoming.ip) {
+                        if existing.hostname.is_none() && incoming.hostname.is_some() { existing.hostname = incoming.hostname; existing.hostname_source = incoming.hostname_source; }
+                        if existing.mac_address.is_none() { existing.mac_address = incoming.mac_address; }
+                        if incoming.os_fingerprint.is_some() { existing.os_fingerprint = incoming.os_fingerprint; existing.os_accuracy = incoming.os_accuracy; }
+                        for port in incoming.open_ports { if !existing.open_ports.contains(&port) { existing.open_ports.push(port); } }
+                        existing.open_ports.sort_unstable();
+                        for service in incoming.services { if !existing.services.contains(&service) { existing.services.push(service); } }
+                    } else { self.devices.push(incoming); }
+                }
+                self.nmap_notice = Some(format!("Nmap enrichment complete. {count} responsive hosts imported or updated.")); self.nmap_busy = false;
+            }
+            Ok(Err(error)) => { self.nmap_notice = Some(error); self.nmap_busy = false; }
+            Err(mpsc::TryRecvError::Empty) => { self.nmap_receiver = Some(receiver); ctx.request_repaint_after(std::time::Duration::from_millis(200)); }
+            Err(mpsc::TryRecvError::Disconnected) => { self.nmap_notice = Some("Nmap worker stopped unexpectedly.".into()); self.nmap_busy = false; }
+        }
     }
 
     fn begin_snmp_probe(&mut self) {
@@ -476,6 +509,7 @@ impl eframe::App for WitnApp {
         LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
         configure_style(ctx);
         self.poll_scan(ctx);
+        self.poll_nmap(ctx);
         self.poll_snmp(ctx);
         if !self.gateway_checked {
             self.gateway_ip = detect_default_gateway();
@@ -575,7 +609,7 @@ impl eframe::App for WitnApp {
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OPEN PORTS"] {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN PORTS", "SERVICE DETAILS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -585,6 +619,7 @@ impl eframe::App for WitnApp {
                                     ui.label(device.hostname_source.as_deref().unwrap_or("—"));
                                     ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                     ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                                    ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()));
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
@@ -643,7 +678,16 @@ impl eframe::App for WitnApp {
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
+                    let nmap_button = egui::Button::new(egui::RichText::new(if self.nmap_busy { "Nmap running…" } else { "Nmap enrich" }).strong())
+                        .fill(panel_alt()).stroke(egui::Stroke::new(1.0, cyan()));
+                    if ui.add_enabled(!self.nmap_busy && !self.scanning, nmap_button).clicked() { self.begin_nmap_scan(); }
                 });
+                ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
+                    .size(10.0).color(muted()));
+                if let Some(notice) = &self.nmap_notice {
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(notice).size(10.5).color(if self.nmap_busy { cyan() } else { muted() }));
+                }
                 // Preview all configured ranges and the deduplicated target count.
                 let target_text = self.network.trim();
                 if !target_text.is_empty() {
