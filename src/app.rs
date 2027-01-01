@@ -864,6 +864,7 @@ impl eframe::App for WitnApp {
                     .size(10.0).color(MUTED));
             });
             }
+            ui.add_space(36.0);
             });
         });
 
@@ -873,121 +874,170 @@ impl eframe::App for WitnApp {
         if self.settings_open {
             egui::Window::new("WITN Settings")
                 .open(&mut self.settings_open)
-                .default_width(620.0)
-                .min_width(520.0)
+                .default_size(egui::vec2(900.0, 760.0))
+                .min_size(egui::vec2(680.0, 500.0))
+                .max_size(egui::vec2(1120.0, 900.0))
                 .resizable(true)
                 .collapsible(false)
                 .show(ctx, |ui| {
-                    ui.label(egui::RichText::new("APPLICATION SETTINGS").size(10.0).strong().color(CYAN));
-                    ui.label(egui::RichText::new("Manage integrations and connection credentials from one place.")
-                        .size(12.0).color(MUTED));
-                    ui.add_space(12.0);
-                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
-                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new("MERAKI DASHBOARD API").size(13.0).strong());
-                                ui.label(egui::RichText::new("INTEGRATION").size(9.0).strong().color(CYAN));
-                            });
-                            ui.label(egui::RichText::new("Connect WITN to your authorized Cisco Meraki Dashboard organization.")
-                                .size(11.0).color(MUTED));
-                            ui.add_space(8.0);
-                            ui.label(egui::RichText::new("API key").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.meraki_api_key)
-                                .password(true).hint_text("Enter Meraki Dashboard API key").desired_width(f32::INFINITY));
-                            ui.add_space(6.0);
-                            ui.label(egui::RichText::new("Organization ID (optional)").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.meraki_organization_id)
-                                .hint_text("Organization ID").desired_width(f32::INFINITY));
-                            ui.add_space(8.0);
-                            if ui.button("Apply for this session").clicked() {
-                                self.settings_notice = Some("Meraki settings applied in memory for this session.".into());
-                            }
-                            if let Some(notice) = &self.settings_notice {
-                                ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
-                            }
-                        });
-                    ui.add_space(10.0);
-                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
-                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new("JUNIPER MIST API").size(13.0).strong());
-                                ui.label(egui::RichText::new("CLOUD").size(9.0).strong().color(CYAN));
-                            });
-                            ui.label(egui::RichText::new("Mist-managed wireless, switching, sites, access points, clients, and organization inventory.")
-                                .size(10.0).color(MUTED));
-                            ui.add_space(6.0);
-                            ui.label(egui::RichText::new("API token").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_api_token).password(true)
-                                .hint_text("Mist API token").desired_width(f32::INFINITY));
-                            ui.label(egui::RichText::new("Organization ID").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_org_id)
-                                .hint_text("Mist organization ID").desired_width(f32::INFINITY));
-                        });
-                    ui.add_space(10.0);
-                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
-                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(egui::RichText::new("HPE ARUBA CENTRAL API").size(13.0).strong());
-                                ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(CYAN));
-                            });
-                            ui.label(egui::RichText::new("Aruba Central-managed APs, switches, gateways, clients, sites, and network health. Authentication varies by deployment and API generation.")
-                                .size(10.0).color(MUTED));
-                            ui.add_space(6.0);
-                            ui.label(egui::RichText::new("API base URL").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_base_url)
-                                .hint_text("https://<your-central-api-host>").desired_width(f32::INFINITY));
-                            ui.label(egui::RichText::new("Client ID").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_client_id)
-                                .hint_text("OAuth client ID").desired_width(f32::INFINITY));
-                            ui.label(egui::RichText::new("Client secret").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_client_secret).password(true)
-                                .hint_text("OAuth client secret").desired_width(f32::INFINITY));
-                            ui.label(egui::RichText::new("Customer / tenant ID (if required)").size(11.0).color(MUTED));
-                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_customer_id)
-                                .hint_text("Customer or tenant ID").desired_width(f32::INFINITY));
-                        });
-                    ui.add_space(10.0);
-                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
-                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
-                            ui.label(egui::RichText::new("ADDITIONAL CONNECTORS TO ADD").size(11.0).strong().color(CYAN));
-                            ui.add_space(6.0);
-                            for (name, detail) in [
-                                ("Cisco Catalyst Center", "Campus switching, wireless, assurance, and inventory."),
-                                ("Fortinet FortiManager / FortiGate", "Firewall inventory, interfaces, VPN status, and events."),
-                                ("Palo Alto Panorama", "Firewall inventory, device health, and managed network context."),
-                                ("Ubiquiti UniFi", "Gateway, switch, access point, client, and site health."),
-                                ("Ruckus One / SmartZone", "Wireless controller, access point, and client visibility."),
-                                ("ExtremeCloud IQ", "Switching, wireless, client, and site inventory."),
-                            ] {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                        egui::Frame::new()
+                            .fill(egui::Color32::from_rgb(13, 30, 43))
+                            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(34, 91, 108)))
+                            .corner_radius(egui::CornerRadius::same(12))
+                            .inner_margin(egui::Margin::same(18))
+                            .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new(name).size(11.0).strong().color(WHITE));
-                                    ui.label(egui::RichText::new(detail).size(10.0).color(MUTED));
+                                    ui.vertical(|ui| {
+                                        ui.label(egui::RichText::new("SETTINGS & INTEGRATIONS").size(10.0).strong().color(CYAN));
+                                        ui.add_space(3.0);
+                                        ui.label(egui::RichText::new("Connect WITN to your network platforms").size(20.0).strong().color(WHITE));
+                                        ui.label(egui::RichText::new("Manage API endpoints and credentials for authorized, read-only inventory access.")
+                                            .size(11.0).color(MUTED));
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        egui::Frame::new().fill(egui::Color32::from_rgb(21, 67, 59))
+                                            .corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(9, 5))
+                                            .show(ui, |ui| {
+                                                ui.label(egui::RichText::new("LOCAL CREDENTIAL VAULT").size(9.0).strong()
+                                                    .color(egui::Color32::from_rgb(112, 230, 174)));
+                                            });
+                                    });
                                 });
-                            }
-                        });
-                    ui.add_space(10.0);
-                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
-                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
-                            ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(CYAN));
-                            ui.label(egui::RichText::new("On Windows, saved secrets are stored in the current user's Windows Credential Manager. WITN does not write API secrets to its configuration files or logs. Saving credentials does not connect to a vendor; live integrations will be added separately with read-only API operations.")
-                                .size(10.0).color(MUTED));
-                            ui.add_space(10.0);
-                            ui.horizontal_wrapped(|ui| {
-                                if ui.button("Save credentials securely").clicked() { save_credentials_requested = true; }
-                                if ui.button("Load saved credentials").clicked() { load_credentials_requested = true; }
-                                if ui.button("Delete saved credentials").clicked() { delete_credentials_requested = true; }
                             });
-                            ui.add_space(6.0);
-                            if let Some(notice) = &self.settings_notice {
-                                ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
-                            }
+
+                        ui.add_space(18.0);
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("AVAILABLE INTEGRATIONS").size(11.0).strong().color(CYAN));
+                            ui.label(egui::RichText::new("API connection tests and live retrieval are not enabled yet.")
+                                .size(10.0).color(MUTED));
                         });
-                    ui.add_space(8.0);
-                    ui.label(egui::RichText::new("Saved items: Meraki API key, Juniper Mist API token, Aruba Central client ID and client secret. Organization and endpoint fields remain session-only in this milestone.")
-                        .size(10.0).color(MUTED));
+                        ui.add_space(9.0);
+
+                        ui.columns(2, |columns| {
+                            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                                .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0)
+                                .show(&mut columns[0], |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new("CISCO MERAKI").size(13.0).strong().color(WHITE));
+                                        ui.label(egui::RichText::new("DASHBOARD API").size(9.0).strong().color(CYAN));
+                                    });
+                                    ui.label(egui::RichText::new("Organization devices, networks, clients, and appliance status.")
+                                        .size(10.0).color(MUTED));
+                                    ui.add_space(12.0);
+                                    ui.label(egui::RichText::new("API key").size(10.0).strong().color(MUTED));
+                                    ui.add(egui::TextEdit::singleline(&mut self.meraki_api_key).password(true)
+                                        .hint_text("Enter Meraki API key").desired_width(f32::INFINITY));
+                                    ui.add_space(8.0);
+                                    ui.label(egui::RichText::new("Organization ID (optional)").size(10.0).strong().color(MUTED));
+                                    ui.add(egui::TextEdit::singleline(&mut self.meraki_organization_id)
+                                        .hint_text("Meraki organization ID").desired_width(f32::INFINITY));
+                                    ui.add_space(8.0);
+                                    if ui.button("Apply session settings").clicked() {
+                                        self.settings_notice = Some("Meraki settings applied in memory for this session.".into());
+                                    }
+                                });
+                            egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                                .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0)
+                                .show(&mut columns[1], |ui| {
+                                    ui.horizontal(|ui| {
+                                        ui.label(egui::RichText::new("JUNIPER MIST").size(13.0).strong().color(WHITE));
+                                        ui.label(egui::RichText::new("CLOUD API").size(9.0).strong().color(CYAN));
+                                    });
+                                    ui.label(egui::RichText::new("Wireless, switching, sites, access points, clients, and inventory.")
+                                        .size(10.0).color(MUTED));
+                                    ui.add_space(12.0);
+                                    ui.label(egui::RichText::new("API token").size(10.0).strong().color(MUTED));
+                                    ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_api_token).password(true)
+                                        .hint_text("Mist API token").desired_width(f32::INFINITY));
+                                    ui.add_space(8.0);
+                                    ui.label(egui::RichText::new("Organization ID").size(10.0).strong().color(MUTED));
+                                    ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_org_id)
+                                        .hint_text("Mist organization ID").desired_width(f32::INFINITY));
+                                });
+                        });
+
+                        ui.add_space(12.0);
+                        egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                            .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new("HPE ARUBA CENTRAL").size(13.0).strong().color(WHITE));
+                                    ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(CYAN));
+                                });
+                                ui.label(egui::RichText::new("Managed access points, switches, gateways, clients, sites, and network health.")
+                                    .size(10.0).color(MUTED));
+                                ui.add_space(12.0);
+                                ui.columns(2, |columns| {
+                                    columns[0].label(egui::RichText::new("API base URL").size(10.0).strong().color(MUTED));
+                                    columns[0].add(egui::TextEdit::singleline(&mut self.aruba_central_base_url)
+                                        .hint_text("https://<your-central-api-host>").desired_width(f32::INFINITY));
+                                    columns[0].add_space(8.0);
+                                    columns[0].label(egui::RichText::new("Client ID").size(10.0).strong().color(MUTED));
+                                    columns[0].add(egui::TextEdit::singleline(&mut self.aruba_central_client_id)
+                                        .hint_text("OAuth client ID").desired_width(f32::INFINITY));
+                                    columns[1].label(egui::RichText::new("Client secret").size(10.0).strong().color(MUTED));
+                                    columns[1].add(egui::TextEdit::singleline(&mut self.aruba_central_client_secret).password(true)
+                                        .hint_text("OAuth client secret").desired_width(f32::INFINITY));
+                                    columns[1].add_space(8.0);
+                                    columns[1].label(egui::RichText::new("Customer / tenant ID (if required)").size(10.0).strong().color(MUTED));
+                                    columns[1].add(egui::TextEdit::singleline(&mut self.aruba_central_customer_id)
+                                        .hint_text("Customer or tenant ID").desired_width(f32::INFINITY));
+                                });
+                            });
+
+                        ui.add_space(12.0);
+                        egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                            .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
+                                ui.label(egui::RichText::new("PLANNED CONNECTORS").size(11.0).strong().color(CYAN));
+                                ui.add_space(8.0);
+                                ui.columns(2, |columns| {
+                                    for (index, (name, detail)) in [
+                                        ("Cisco Catalyst Center", "Campus switching, wireless, assurance, and inventory."),
+                                        ("Fortinet FortiManager / FortiGate", "Firewall inventory, interfaces, VPN status, and events."),
+                                        ("Palo Alto Panorama", "Firewall inventory, device health, and managed network context."),
+                                        ("Ubiquiti UniFi", "Gateway, switch, access point, client, and site health."),
+                                        ("Ruckus One / SmartZone", "Wireless controller, access point, and client visibility."),
+                                        ("ExtremeCloud IQ", "Switching, wireless, client, and site inventory."),
+                                    ].iter().enumerate() {
+                                        columns[index % 2].horizontal_wrapped(|ui| {
+                                            ui.label(egui::RichText::new(*name).size(10.5).strong().color(WHITE));
+                                            ui.label(egui::RichText::new(*detail).size(10.0).color(MUTED));
+                                        });
+                                    }
+                                });
+                            });
+
+                        ui.add_space(12.0);
+                        egui::Frame::new().fill(egui::Color32::from_rgb(14, 34, 35))
+                            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(37, 91, 78)))
+                            .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(
+                                        egui::Color32::from_rgb(112, 230, 174)));
+                                    ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(MUTED));
+                                });
+                                ui.label(egui::RichText::new("Saved API secrets are protected by the current Windows user profile. WITN does not store them in its own configuration files. Organization IDs and endpoint fields remain in memory for this session.")
+                                    .size(10.0).color(MUTED));
+                                ui.add_space(12.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    let save = egui::Button::new(egui::RichText::new("Save credentials").strong().color(
+                                        egui::Color32::from_rgb(7, 19, 27))).fill(CYAN);
+                                    if ui.add(save).clicked() { save_credentials_requested = true; }
+                                    if ui.button("Load saved").clicked() { load_credentials_requested = true; }
+                                    if ui.button("Delete saved").clicked() { delete_credentials_requested = true; }
+                                });
+                            });
+                        if let Some(notice) = &self.settings_notice {
+                            ui.add_space(10.0);
+                            ui.label(egui::RichText::new(notice).size(10.0).color(GREEN));
+                        }
+                        ui.add_space(10.0);
+                        ui.label(egui::RichText::new("Connector status: configuration only. WITN does not make vendor API requests in this version.")
+                            .size(10.0).color(MUTED));
+                        ui.add_space(18.0);
+                    });
                 });
         }
-
         if save_credentials_requested {
             let entries = [
                 ("meraki_api_key", self.meraki_api_key.as_str()),
