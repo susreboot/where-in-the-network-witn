@@ -1,4 +1,4 @@
-use crate::{credential_store, discovery::{self, Device, ScanEvent}, scanner, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
+use crate::{credential_store, discovery::{self, Device, DiscoveryRequest, ScanEvent}, scanner, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
 use eframe::egui;
 use std::{
     net::Ipv4Addr,
@@ -104,6 +104,7 @@ pub fn window_icon() -> egui::IconData {
 #[derive(Default)]
 pub struct WitnApp {
     network: String,
+    tcp_ports: String,
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
@@ -152,7 +153,16 @@ impl WitnApp {
                 self.completed = false;
                 self.scanning = true;
                 self.receiver = Some(rx);
-                discovery::DiscoveryEngine::default().start_scan(networks, tx);
+                match scanner::parse_tcp_ports(&self.tcp_ports) {
+                    Ok(tcp_ports) => discovery::DiscoveryEngine::default().start_scan(
+                        DiscoveryRequest { networks, tcp_ports }, tx
+                    ),
+                    Err(message) => {
+                        self.scanning = false;
+                        self.receiver = None;
+                        self.error = Some(message);
+                    }
+                }
             }
             Err(message) => self.error = Some(message),
         }
@@ -691,6 +701,15 @@ impl eframe::App for WitnApp {
                         .fill(panel_alt()).stroke(egui::Stroke::new(1.0, cyan()));
                     if ui.add_enabled(!self.nmap_busy && !self.scanning, nmap_button).clicked() { self.begin_nmap_scan(); }
                 });
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("TCP PORTS").size(10.0).strong().color(cyan()));
+                    ui.add(egui::TextEdit::singleline(&mut self.tcp_ports)
+                        .hint_text("Default: 22, 53, 80, 135, 139, 443, 445, 3389")
+                        .desired_width(430.0));
+                });
+                ui.label(egui::RichText::new("Leave blank for common ports, or enter up to 128 comma/space-separated ports. ARP neighbor-cache discovery runs independently of TCP responses.")
+                    .size(10.0).color(muted()));
                 ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
                     .size(10.0).color(muted()));
                 if let Some(notice) = &self.nmap_notice {
