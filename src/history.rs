@@ -123,6 +123,72 @@ pub fn load_devices(id: i64) -> Result<Vec<Device>, String> {
     serde_json::from_str(&json).map_err(|e| format!("Saved scan data could not be decoded: {e}"))
 }
 
+
+fn csv_field(value: &str) -> String {
+    if value.contains([',', '"', '\\n', '\\r']) {
+        format!("\\"{}\\" ", value.replace('"', "\\"\\"").trim_end())
+    } else {
+        value.to_string()
+    }
+}
+
+fn csv_row(fields: &[String]) -> String {
+    fields.iter().map(|field| csv_field(field)).collect::<Vec<_>>().join(",")
+}
+
+fn device_csv_fields(device: &Device) -> Vec<String> {
+    vec![
+        device.ip.to_string(),
+        device.hostname.clone().unwrap_or_default(),
+        device.hostname_source.clone().unwrap_or_default(),
+        device.mac_address.clone().unwrap_or_default(),
+        device.manufacturer.clone().unwrap_or_default(),
+        device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join("; "),
+        device.os_fingerprint.clone().unwrap_or_default(),
+        device.os_accuracy.map(|value| value.to_string()).unwrap_or_default(),
+        device.services.join("; "),
+        device.response_ms.map(|value| value.to_string()).unwrap_or_default(),
+    ]
+}
+
+pub fn export_inventory_csv(devices: &[Device]) -> String {
+    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\\n");
+    for device in devices {
+        output.push_str(&csv_row(&device_csv_fields(device)));
+        output.push('\\n');
+    }
+    output
+}
+
+pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
+    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\\n");
+    for entry in entries {
+        let scanned_at = chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0)
+            .map(|value| value.to_rfc3339()).unwrap_or_default();
+        let devices = load_devices(entry.id)?;
+        if devices.is_empty() {
+            let mut fields = vec![
+                entry.id.to_string(), scanned_at, entry.targets.clone(), entry.duration_ms.to_string(),
+                entry.status.clone(), entry.device_count.to_string(),
+            ];
+            fields.extend(std::iter::repeat_n(String::new(), 10));
+            output.push_str(&csv_row(&fields));
+            output.push('\\n');
+        } else {
+            for device in devices {
+                let mut fields = vec![
+                    entry.id.to_string(), scanned_at.clone(), entry.targets.clone(),
+                    entry.duration_ms.to_string(), entry.status.clone(), entry.device_count.to_string(),
+                ];
+                fields.extend(device_csv_fields(&device));
+                output.push_str(&csv_row(&fields));
+                output.push('\\n');
+            }
+        }
+    }
+    Ok(output)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +207,19 @@ mod tests {
             os_accuracy: None,
             services: Vec::new(),
         }
+    }
+ 
+    #[test]
+    fn csv_export_quotes_fields_and_preserves_commas() {
+        let value = csv_row(&["host,with,commas".into(), "say \"hello\"".into(), "plain".into()]);
+        assert_eq!(value, "\"host,with,commas\",\"say \"\"hello\"\"\" ,plain".replace("\" ,", "\","));
+    }
+
+    #[test]
+    fn inventory_csv_includes_header_for_empty_inventory() {
+        let csv = export_inventory_csv(&[]);
+        assert!(csv.starts_with("IP address,Hostname,"));
+        assert_eq!(csv.lines().count(), 1);
     }
 
     #[test]
