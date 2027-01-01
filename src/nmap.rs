@@ -3,11 +3,19 @@ use ipnet::Ipv4Net;
 use std::{io::Read, net::Ipv4Addr, process::{Command, Stdio}, sync::mpsc::Sender, thread, time::{Duration, Instant}};
 
 const NMAP_TIMEOUT: Duration = Duration::from_secs(300);
+const MAX_NMAP_TARGETS: usize = 1_024;
 
 pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, String>>) {
     thread::spawn(move || {
+        let target_count: usize = networks.iter().map(|network| {
+            if network.prefix_len() == 32 { 1 } else { network.hosts().count() }
+        }).sum();
+        if target_count > MAX_NMAP_TARGETS {
+            let _ = sender.send(Err(format!("Nmap enrichment is limited to {MAX_NMAP_TARGETS} target addresses per run. Narrow the target ranges before running Nmap.")));
+            return;
+        }
         let mut command = Command::new("nmap");
-        command.args(["-sT", "-sV", "--version-light", "-O", "--osscan-limit", "-Pn", "-T3", "-oX", "-"]);
+        command.args(["-sT", "-sV", "--version-light", "--top-ports", "100", "-O", "--osscan-limit", "-Pn", "-T3", "-oX", "-"]);
         for network in &networks { command.arg(network.to_string()); }
         command.stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = match command.spawn() {
