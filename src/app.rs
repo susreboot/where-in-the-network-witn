@@ -421,7 +421,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
                     painter.rect_stroke(pill, egui::CornerRadius::same(5),
                         egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 150, 111)), egui::StrokeKind::Inside);
                     painter.text(pill.center(), egui::Align2::CENTER_CENTER, label,
-                        egui::FontId::monospace(9.0), egui::Color32::from_rgb(112, 230, 174));
+                        egui::FontId::monospace(9.0), green());
                     port_x += pill_width + 5.0;
                     if port_x + 34.0 > node.right() - 8.0 { break; }
                 }
@@ -540,7 +540,7 @@ impl eframe::App for WitnApp {
                 if ui.button("Settings").clicked() { self.settings_open = !self.settings_open; }
                 ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(muted()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("●  LOCAL SCAN ENGINE").size(10.0).strong().color(green()));
+                    ui.label(egui::RichText::new("LOCAL SCAN ENGINE").size(10.0).strong().color(green()));
                     ui.label(egui::RichText::new("v0.1.0  /  PREVIEW").size(10.0).color(muted()));
                 });
             });
@@ -645,7 +645,7 @@ impl eframe::App for WitnApp {
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if self.scanning {
-                        ui.label(egui::RichText::new("●  SCAN IN PROGRESS").size(10.0).strong().color(cyan()));
+                        ui.label(egui::RichText::new("SCAN IN PROGRESS").size(10.0).strong().color(cyan()));
                     } else {
                         ui.label(egui::RichText::new("READY").size(10.0).strong().color(green()));
                     }
@@ -679,11 +679,11 @@ impl eframe::App for WitnApp {
                         .desired_width(390.0)
                         .desired_rows(3));
                     let button = egui::Button::new(
-                        egui::RichText::new(if self.scanning { "Scanning…" } else { "Start scan" })
+                        egui::RichText::new(if self.scanning { "Scanning..." } else { "Start scan" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
-                    let nmap_button = egui::Button::new(egui::RichText::new(if self.nmap_busy { "Nmap running…" } else { "Nmap enrich" }).strong())
+                    let nmap_button = egui::Button::new(egui::RichText::new(if self.nmap_busy { "Nmap running..." } else { "Nmap enrich" }).strong())
                         .fill(panel_alt()).stroke(egui::Stroke::new(1.0, cyan()));
                     if ui.add_enabled(!self.nmap_busy && !self.scanning, nmap_button).clicked() { self.begin_nmap_scan(); }
                 });
@@ -718,7 +718,7 @@ impl eframe::App for WitnApp {
                                             network.hosts().count()
                                         };
                                         ui.label(egui::RichText::new(format!(
-                                            "{}  •  {} targets",
+                                            "{}  |  {} targets",
                                             network, hosts
                                         )).size(11.0).monospace().color(white()));
                                     }
@@ -738,7 +738,7 @@ impl eframe::App for WitnApp {
                 if self.scanning {
                     ui.add_space(12.0);
                     ui.add(egui::ProgressBar::new(if self.total > 0 { self.checked as f32 / self.total as f32 } else { 0.0 })
-                        .text(format!("Checking addresses  •  {} / {}", self.checked, self.total))
+                        .text(format!("Checking addresses  |  {} / {}", self.checked, self.total))
                         .fill(cyan()));
                 }
             });
@@ -779,7 +779,7 @@ impl eframe::App for WitnApp {
                     if self.devices.is_empty() {
                         ui.add_space(18.0);
                         ui.vertical_centered(|ui| {
-                            ui.label(egui::RichText::new(if self.scanning { "Looking for devices…" } else if self.completed { "No devices responded on the checked TCP ports." } else { "Your discovered devices will appear here." })
+                            ui.label(egui::RichText::new(if self.scanning { "Looking for devices..." } else if self.completed { "No devices responded on the checked TCP ports." } else { "Your discovered devices will appear here." })
                                 .size(12.0).color(muted()));
                             if self.completed {
                                 ui.label(egui::RichText::new("A quiet result does not prove a device is offline. Firewalls may block connection attempts.")
@@ -828,11 +828,11 @@ impl eframe::App for WitnApp {
                         .password(true).hint_text("Minimum 8 characters").desired_width(180.0));
                 });
                 ui.add_space(5.0);
-                ui.label(egui::RichText::new("Security: SNMPv3 AuthPriv  •  SHA-256  •  AES-128  •  UDP/161")
+                ui.label(egui::RichText::new("Security: SNMPv3 AuthPriv  |  SHA-256  |  AES-128  |  UDP/161")
                     .size(10.0).color(muted()));
                 ui.horizontal(|ui| {
                     let button = egui::Button::new(
-                        egui::RichText::new(if self.snmp_busy { "Querying device…" } else { "Query device" })
+                        egui::RichText::new(if self.snmp_busy { "Querying device..." } else { "Query device" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.snmp_busy, button).clicked() {
@@ -840,7 +840,7 @@ impl eframe::App for WitnApp {
                     }
                     if self.snmp_busy {
                         ui.spinner();
-                        ui.label(egui::RichText::new("Waiting for SNMP response…").size(10.0).color(muted()));
+                        ui.label(egui::RichText::new("Waiting for SNMP response...").size(10.0).color(muted()));
                     }
                 });
                 if let Some(error) = &self.snmp_error {
@@ -851,7 +851,7 @@ impl eframe::App for WitnApp {
                 if let Some(info) = &self.snmp_result {
                     ui.add_space(10.0);
                     ui.separator();
-                    ui.label(egui::RichText::new(format!("DEVICE RESPONSE  •  {}", info.target))
+                    ui.label(egui::RichText::new(format!("DEVICE RESPONSE  |  {}", info.target))
                         .size(10.0).strong().color(cyan()));
                     egui::Grid::new("snmp_system_info").num_columns(2).spacing([16.0, 7.0]).show(ui, |ui| {
                         ui.label(egui::RichText::new("System name").color(muted()));
@@ -1176,7 +1176,7 @@ impl eframe::App for WitnApp {
                     ui.label(egui::RichText::new("WITN").strong().size(10.0).color(cyan()));
                     ui.label(egui::RichText::new("Know what's connected.").size(10.0).color(muted()));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new("NETWORK DISCOVERY  •  LOCAL-FIRST").size(9.0).color(muted()));
+                        ui.label(egui::RichText::new("NETWORK DISCOVERY  |  LOCAL-FIRST").size(9.0).color(muted()));
                     });
                 });
             });
