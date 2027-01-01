@@ -277,6 +277,9 @@ impl DiscoveryProvider for TcpConnectProvider {
                             manufacturer: None,
                             open_ports,
                             response_ms: Some(started.elapsed().as_millis()),
+                            os_fingerprint: None,
+                            os_accuracy: None,
+                            services: Vec::new(),
                         }));
                     }
                     let _ = tx.send(ScanEvent::Progress { checked: 1, total });
@@ -304,6 +307,9 @@ impl DiscoveryProvider for TcpConnectProvider {
                     mac_address: Some(mac),
                     open_ports: Vec::new(),
                     response_ms: None,
+                    os_fingerprint: None,
+                    os_accuracy: None,
+                    services: Vec::new(),
                 }));
             }
             let _ = sender.send(ScanEvent::Finished);
