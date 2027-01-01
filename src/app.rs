@@ -117,6 +117,8 @@ fn device_type_label(device: &Device) -> &'static str {
 fn device_observation_status(device: &Device) -> &'static str {
     if !device.open_ports.is_empty() {
         "TCP response observed"
+    } else if device.icmp_response_ms.is_some() {
+        "ICMP response observed"
     } else if device.mac_address.is_some() {
         "Neighbor-cache observation"
     } else {
@@ -244,6 +246,7 @@ pub struct WitnApp {
     network: String,
     tcp_ports: String,
     tcp_profile: String,
+    icmp_enabled: bool,
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
@@ -349,7 +352,7 @@ impl WitnApp {
                 self.receiver = Some(rx);
                 match scanner::parse_tcp_ports(&self.tcp_ports) {
                     Ok(tcp_ports) => discovery::DiscoveryEngine::default().start_scan(
-                        DiscoveryRequest { networks, tcp_ports, cancel }, tx
+                        DiscoveryRequest { networks, tcp_ports, icmp_enabled: self.icmp_enabled, cancel }, tx
                     ),
                     Err(message) => {
                         self.scanning = false;
@@ -394,6 +397,7 @@ impl WitnApp {
                         }
                         existing.open_ports.sort_unstable();
                         if device.response_ms.is_some() { existing.response_ms = device.response_ms; }
+                        if device.icmp_response_ms.is_some() { existing.icmp_response_ms = device.icmp_response_ms; }
                     } else {
                         self.devices.push(device);
                     }
@@ -1347,6 +1351,9 @@ impl eframe::App for WitnApp {
                 });
                 ui.label(egui::RichText::new("Choose a focused preset or Custom. Custom accepts up to 128 comma/space-separated TCP ports. ARP neighbor-cache discovery remains independent of TCP responses.")
                     .size(10.0).color(muted()));
+                ui.checkbox(&mut self.icmp_enabled, "Enable optional ICMP echo discovery");
+                ui.label(egui::RichText::new("ICMP sends one bounded ping per target. A reply is recorded separately from TCP; no reply does not mean the device is offline.")
+                    .size(10.0).color(muted()));
                 ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
                     .size(10.0).color(muted()));
                 if let Some(notice) = &self.nmap_notice {
@@ -1540,12 +1547,13 @@ impl eframe::App for WitnApp {
                         }
                         if ui.small_button("Copy all details").clicked() {
                             let details = format!(
-                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}",
+                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}"
                                 device.ip,
                                 device.hostname.as_deref().unwrap_or("Not resolved"),
                                 device.hostname_source.as_deref().unwrap_or("Unavailable"),
                                 device.mac_address.as_deref().unwrap_or("Unavailable"),
                                 device.manufacturer.as_deref().unwrap_or("Unknown"),
+                                device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into()),
                                 device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()),
                                 if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
                                 if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") },
@@ -1566,6 +1574,7 @@ impl eframe::App for WitnApp {
                             ("Manufacturer", device.manufacturer.clone().unwrap_or_else(|| "Unknown".into())),
                             ("Device classification", device_type_label(&device).into()),
                             ("Observation status", device_observation_status(&device).into()),
+                            ("ICMP echo", device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into())),
                             ("Operating system", device.os_fingerprint.clone().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or(os)).unwrap_or_else(|| "Not fingerprinted".into())),
                             ("Open TCP ports", if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
@@ -2011,6 +2020,7 @@ mod polish_tests {
             manufacturer: None,
             open_ports: Vec::new(),
             response_ms: None,
+            icmp_response_ms: None,
             os_fingerprint: None,
             os_accuracy: None,
             services: Vec::new(),
