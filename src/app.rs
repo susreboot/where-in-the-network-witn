@@ -607,6 +607,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { cyan() } else { white() })).clicked() {
                     self.noc_open = true;
+                    self.history_open = false;
                 }
                 ui.add_space(10.0);
                 if ui.selectable_label(!self.noc_open && !self.history_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
