@@ -288,6 +288,7 @@ pub struct WitnApp {
     history_error: Option<String>,
     history_retention_days: u32,
     confirm_delete_all_history: bool,
+    history_notice: Option<String>,
     scan_started: Option<std::time::Instant>,
     inventory_search: String,
     inventory_port_filter: String,
@@ -1049,14 +1050,14 @@ impl eframe::App for WitnApp {
                     ui.separator();
                     ui.label(egui::RichText::new("RETENTION").size(9.0).strong().color(muted()));
                     egui::ComboBox::from_id_salt("history_retention_days")
-                        .selected_text(format!("{} days", self.history_retention_days))
+                        .selected_text(if self.history_retention_days == 0 { "Unlimited".to_string() } else { format!("{} days", self.history_retention_days) })
                         .show_ui(ui, |ui| {
-                            for days in [30_u32, 90, 180] {
-                                ui.selectable_value(&mut self.history_retention_days, days, format!("{days} days"));
+                            for (days, label) in [(30_u32, "30 days"), (90, "90 days"), (180, "180 days"), (0, "Unlimited")] {
+                                ui.selectable_value(&mut self.history_retention_days, days, label);
                             }
                         });
                     if ui.button("Apply retention").clicked() {
-                        match crate::history::apply_retention(self.history_retention_days) {
+                        match if self.history_retention_days == 0 { Ok(0) } else { crate::history::apply_retention(self.history_retention_days) } {
                             Ok(deleted) => {
                                 self.history_error = None;
                                 self.history_entries = crate::history::list_scans().unwrap_or_default();
@@ -1065,7 +1066,7 @@ impl eframe::App for WitnApp {
                                 self.history_compare_a = None;
                                 self.history_compare_b = None;
                                 self.history_comparison = None;
-                                self.settings_notice = Some(format!("Retention applied. {deleted} historical scans deleted."));
+                                self.history_notice = Some(if self.history_retention_days == 0 { "Unlimited retention selected. No historical scans were deleted.".to_string() } else { format!("Retention applied. {deleted} historical scans deleted.") });
                             }
                             Err(message) => self.history_error = Some(message),
                         }
@@ -1081,7 +1082,8 @@ impl eframe::App for WitnApp {
                                     self.history_compare_b = None;
                                     self.history_comparison = None;
                                     self.confirm_delete_all_history = false;
-                                    self.history_error = Some(format!("{deleted} historical scans deleted."));
+                                    self.history_error = None;
+                                    self.history_notice = Some(format!("{deleted} historical scans deleted."));
                                 }
                                 Err(message) => self.history_error = Some(message),
                             }
@@ -1094,6 +1096,9 @@ impl eframe::App for WitnApp {
                 ui.add_space(14.0);
                 if let Some(message) = &self.history_error {
                     ui.colored_label(danger(), message);
+                }
+                if let Some(message) = &self.history_notice {
+                    ui.colored_label(green(), message);
                 }
                 egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
