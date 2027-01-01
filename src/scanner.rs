@@ -55,7 +55,11 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
         };
 
         runtime.block_on(async move {
-            let hosts: Vec<Ipv4Addr> = network.hosts().collect();
+            let hosts: Vec<Ipv4Addr> = if network.prefix_len() == 32 {
+                vec![network.network()]
+            } else {
+                network.hosts().collect()
+            };
             let total = hosts.len();
             let mut tasks = JoinSet::new();
             let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(128));
