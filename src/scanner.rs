@@ -487,7 +487,9 @@ impl DiscoveryProvider for TcpConnectProvider {
                         os_accuracy: None,
                         device_type: None,
                         device_type_source: None, services: Vec::new(),
-                    }));
+                    };
+                    enrich_device_identity(&mut device);
+                    let _ = sender.send(ScanEvent::DeviceUpdated(device));
                 }
             }
 
@@ -583,9 +585,14 @@ impl DiscoveryProvider for TcpConnectProvider {
                     icmp_response_ms: None,
                     udp_responsive_ports: Vec::new(),
                     os_fingerprint: None,
+                    os_fingerprint_source: None,
                     os_accuracy: None,
+                    device_type: None,
+                    device_type_source: None,
                     services: Vec::new(),
-                }));
+                };
+                enrich_device_identity(&mut device);
+                let _ = sender.send(ScanEvent::DeviceUpdated(device));
             }
             let _ = sender.send(ScanEvent::Finished);
         });
