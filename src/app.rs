@@ -623,6 +623,7 @@ impl eframe::App for WitnApp {
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
+                                    ui.label(if device.services.is_empty() { "—".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
                                 }
                             });
