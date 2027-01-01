@@ -672,7 +672,7 @@ impl eframe::App for WitnApp {
                         } else {
                             let entries = self.history_entries.clone();
                             egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
-                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "ACTIONS"] {
+                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "OPEN", "COMPARE A", "COMPARE B"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
