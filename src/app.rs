@@ -207,6 +207,10 @@ impl eframe::App for WitnApp {
                 });
                 ui.label(egui::RichText::new("Enter an IPv4 address or CIDR range you are authorized to scan.")
                     .size(11.0).color(MUTED));
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("What is CIDR?").size(11.0).strong().color(CYAN));
+                ui.label(egui::RichText::new("CIDR uses a slash and number to define how large a network range is. For example, 192.168.1.0/24 scans the local /24 network (254 host addresses). A /32 scans just one IP address. Smaller prefix numbers cover larger networks; WITN currently limits scans to 4,096 addresses.")
+                    .size(10.0).color(MUTED));
                 ui.add_space(10.0);
                 ui.horizontal(|ui| {
                     ui.add(egui::TextEdit::singleline(&mut self.network)
