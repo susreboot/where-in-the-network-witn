@@ -1271,7 +1271,7 @@ impl eframe::App for WitnApp {
                         .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                             egui::ScrollArea::horizontal().max_height(300.0).show(ui, |ui| {
                                 egui::Grid::new("historical_scan_devices").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                    for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "OS FINGERPRINT"] {
+                                    for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "UDP RESPONSES", "OS FINGERPRINT"] {
                                         ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                     }
                                     ui.end_row();
@@ -1281,6 +1281,7 @@ impl eframe::App for WitnApp {
                                         ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                         ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
                                         ui.label(if device.open_ports.is_empty() { "-".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
+                                        ui.label(if device.udp_responsive_ports.is_empty() { "-".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                                         ui.label(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"));
                                         ui.end_row();
                                     }
@@ -1351,7 +1352,7 @@ impl eframe::App for WitnApp {
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN PORTS", "ICMP", "SERVICE DETAILS"] {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN TCP PORTS", "UDP REPLIES", "ICMP", "SERVICE DETAILS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -1365,6 +1366,7 @@ impl eframe::App for WitnApp {
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
+                                    ui.label(if device.udp_responsive_ports.is_empty() { "-".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                                     ui.label(device.icmp_response_ms.map(|ms| format!("Yes ({ms} ms)")).unwrap_or_else(|| "No reply / not enabled".into()));
                                     ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
@@ -1700,7 +1702,7 @@ impl eframe::App for WitnApp {
                 }
             });
             ui.add_space(10.0);
-            ui.label(egui::RichText::new("Discovery uses TCP connection checks on selected common ports. Devices that block these checks may not appear.")
+            ui.label(egui::RichText::new("Discovery uses selected TCP connection checks, with optional ICMP echo and protocol-specific DNS/NTP UDP probes. Devices that block or ignore these probes may not appear.")
                 .size(10.0).color(muted()));
 
             ui.add_space(18.0);
