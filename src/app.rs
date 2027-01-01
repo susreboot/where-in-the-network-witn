@@ -1,4 +1,4 @@
-use crate::{credential_store, scanner::{self, Device, ScanEvent}, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
+use crate::{credential_store, discovery::{self, Device, ScanEvent}, scanner, snmp_discovery::{self, SnmpSystemInfo, SnmpV3Credentials}};
 use eframe::egui;
 use std::{
     net::Ipv4Addr,
@@ -137,7 +137,7 @@ impl WitnApp {
                 self.completed = false;
                 self.scanning = true;
                 self.receiver = Some(rx);
-                scanner::start_scan(networks, tx);
+                discovery::DiscoveryEngine::default().start_scan(networks, tx);
             }
             Err(message) => self.error = Some(message),
         }
