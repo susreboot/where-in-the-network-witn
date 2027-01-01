@@ -536,7 +536,7 @@ pub fn export_noc_csv(
 }
 
 pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
-    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms\n");
+    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
     for entry in entries {
         let scanned_at = chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0)
             .map(|value| value.to_rfc3339()).unwrap_or_default();
@@ -546,7 +546,7 @@ pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
                 entry.id.to_string(), scanned_at, entry.targets.clone(), entry.duration_ms.to_string(),
                 entry.status.clone(), entry.device_count.to_string(),
             ];
-            fields.extend(std::iter::repeat_n(String::new(), 11));
+            fields.extend(std::iter::repeat_n(String::new(), 12));
             output.push_str(&csv_row(&fields));
             output.push('\n');
         } else {
