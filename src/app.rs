@@ -232,20 +232,35 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
     ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(CYAN));
     ui.label(egui::RichText::new("Connections reported by this device. One-sided observations are shown as observed, not independently verified links.")
         .size(10.0).color(MUTED));
-    if info.neighbors.is_empty() {
-        ui.add_space(6.0);
-        ui.label(egui::RichText::new("No LLDP neighbors were reported by this device.")
-            .size(11.0).color(MUTED));
-        return;
-    }
+
     let width = ui.available_width().max(640.0);
     let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, 330.0), egui::Sense::hover());
     let painter = ui.painter_at(canvas);
     painter.rect_filled(canvas, egui::CornerRadius::same(10), egui::Color32::from_rgb(9, 16, 26));
+
     let center = canvas.center();
     let root_rect = egui::Rect::from_center_size(center, egui::vec2(210.0, 66.0));
+    painter.rect_filled(root_rect, egui::CornerRadius::same(9), egui::Color32::from_rgb(20, 65, 78));
+    painter.rect_stroke(root_rect, egui::CornerRadius::same(9),
+        egui::Stroke::new(1.5, CYAN), egui::StrokeKind::Inside);
+    painter.text(root_rect.center() - egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
+        if info.system_name.is_empty() { "Discovered device" } else { &info.system_name },
+        egui::FontId::proportional(13.0), WHITE);
+    painter.text(root_rect.center() + egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
+        &info.target, egui::FontId::monospace(10.0), CYAN);
+
+    if info.neighbors.is_empty() {
+        painter.text(center + egui::vec2(0.0, 76.0), egui::Align2::CENTER_CENTER,
+            "No LLDP neighbors were returned by this device",
+            egui::FontId::proportional(12.0), MUTED);
+        painter.text(center + egui::vec2(0.0, 98.0), egui::Align2::CENTER_CENTER,
+            "Enable LLDP and permit the LLDP-MIB in the SNMPv3 view to discover links",
+            egui::FontId::proportional(10.0), MUTED);
+        return;
+    }
+
     let visible_count = info.neighbors.len().min(8);
-    let radius_x = (canvas.width() * 0.34).min(330.0).max(225.0);
+    let radius_x = (canvas.width() * 0.30).clamp(190.0, 330.0);
     let radius_y = 112.0_f32;
     let mut nodes = Vec::new();
     for (index, neighbor) in info.neighbors.iter().take(visible_count).enumerate() {
@@ -266,14 +281,6 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
         painter.text(midpoint + egui::vec2(0.0, -9.0), egui::Align2::CENTER_CENTER,
             format!("Local: {local_port}"), egui::FontId::proportional(9.0), MUTED);
     }
-    painter.rect_filled(root_rect, egui::CornerRadius::same(9), egui::Color32::from_rgb(20, 65, 78));
-    painter.rect_stroke(root_rect, egui::CornerRadius::same(9),
-        egui::Stroke::new(1.5, CYAN), egui::StrokeKind::Inside);
-    painter.text(root_rect.center() - egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
-        if info.system_name.is_empty() { "Discovered device" } else { &info.system_name },
-        egui::FontId::proportional(13.0), WHITE);
-    painter.text(root_rect.center() + egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
-        &info.target, egui::FontId::monospace(10.0), CYAN);
     for (neighbor, node_rect) in nodes {
         painter.rect_filled(node_rect, egui::CornerRadius::same(8), PANEL_ALT);
         painter.rect_stroke(node_rect, egui::CornerRadius::same(8),
@@ -350,6 +357,7 @@ impl eframe::App for WitnApp {
 
         egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new("Network overview").size(25.0).strong().color(WHITE));
@@ -625,6 +633,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(5.0);
                 ui.label(egui::RichText::new("Credentials are used for this query only and are not written to disk. This initial milestone exposes SNMP GET requests only; it does not change device configuration.")
                     .size(10.0).color(MUTED));
+            });
             });
         });
 
