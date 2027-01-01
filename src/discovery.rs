@@ -65,3 +65,15 @@ impl DiscoveryEngine {
         self.provider.start(DiscoveryRequest { networks }, sender);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{DiscoveryEngine, DiscoveryProvider};
+
+    #[test]
+    fn default_engine_registers_native_tcp_provider() {
+        let engine = DiscoveryEngine::default();
+        assert_eq!(engine.provider_id(), "tcp-connect");
+        assert_eq!(engine.provider_name(), "TCP connect discovery");
+    }
+}
