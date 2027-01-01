@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.1.4 preview.
+Early development — v0.1.5 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -132,7 +132,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Add conservative evidence-based device classifications, explicit observation-status labels, and actionable scan-error guidance.
 - [x] Align the discovered-device search, port filter, device filter, sort control, and clear action in a consistent labeled grid.
 - [x] Standardize workspace title size, subtitle styling, and title-to-subtitle spacing across Overview, NOC, Scan History, and Help / About.
-- [ ] Review spacing and typography consistency across every workspace.
+- [x] Review and standardize spacing and typography across Overview, NOC, Scan History, Help / About, and Settings.
 - [x] Add Ctrl+1 through Ctrl+5 shortcuts for Overview, NOC, Scan History, Help / About, and Settings.
 - [x] Make the workspace sidebar user-resizable and use consistent compact central workspace padding.
 - [x] Clarify topology evidence with a scan-range grouping label, observation legend, and distinct device evidence markers.
@@ -174,6 +174,8 @@ The inventory and device detail view provide a conservative device classificatio
 Observation status distinguishes a TCP connection response from a local neighbor-cache observation or an IP-only observation. These labels describe what WITN observed; they are not health checks and do not imply that an endpoint is offline when no TCP port responds. Scan errors now appear in a consistent issue panel with a short next-step suggestion.
 
 ## UI polish notes
+
+Workspace headers now use a consistent 24 px title and 12 px subtitle treatment. Primary workspace sections use a consistent 16 px heading scale, with smaller 9–11 px labels reserved for metadata, table headers, and field captions. Vertical gaps between workspace headers, toolbars, cards, and result sections have been normalized while retaining denser spacing inside data tables. Settings uses the same title hierarchy as the main workspaces, and integration descriptions use a more readable body size. These adjustments are limited to layout and presentation; discovery behavior and data handling are unchanged.
 
 The workspace navigation presents one entry per destination. Settings is accessed from the sidebar rather than duplicated in the top bar. Inventory empty states distinguish an unpopulated inventory from filters that hide existing results, and the filtered-empty state provides a one-click reset.
 
