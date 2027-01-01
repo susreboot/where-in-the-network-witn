@@ -703,9 +703,10 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(muted()));
                 ui.add_space(12.0);
-                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
+                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Overview").size(13.0).strong().color(if !self.noc_open && !self.history_open && !self.help_open { cyan() } else { white() })).clicked() {
                     self.noc_open = false;
                     self.history_open = false;
+                    self.help_open = false;
                 }
                 ui.add_space(10.0);
                 if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { cyan() } else { white() })).clicked() {
