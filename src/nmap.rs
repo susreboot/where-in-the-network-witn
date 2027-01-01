@@ -1,4 +1,4 @@
-use crate::discovery::Device;
+use crate::{discovery::Device, scanner};
 use ipnet::Ipv4Net;
 use std::{io::Read, net::Ipv4Addr, process::{Command, Stdio}, sync::mpsc::Sender, thread, time::{Duration, Instant}};
 
@@ -68,6 +68,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let Some(ip) = ip else { continue };
         let hostname = host.descendants().find(|node| node.has_tag_name("hostname")).and_then(|node| node.attribute("name")).map(str::to_string);
         let mac_address = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac")).and_then(|node| node.attribute("addr")).map(|value| value.to_ascii_lowercase());
+        let manufacturer = mac_address.as_deref().and_then(scanner::manufacturer_for_mac);
         let mut open_ports = Vec::new(); let mut services = Vec::new();
         for port in host.descendants().filter(|node| node.has_tag_name("port")) {
             if !port.children().any(|node| node.has_tag_name("state") && node.attribute("state") == Some("open")) { continue; }
@@ -85,7 +86,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let os_match = host.descendants().find(|node| node.has_tag_name("osmatch"));
         let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string);
         let os_accuracy = os_match.and_then(|node| node.attribute("accuracy")).and_then(|value| value.parse::<u8>().ok());
-        devices.push(Device { ip, hostname, hostname_source: Some("Nmap".into()), mac_address, manufacturer: None, open_ports, response_ms: None, os_fingerprint, os_accuracy, services });
+        devices.push(Device { ip, hostname, hostname_source: Some("Nmap".into()), mac_address, manufacturer, open_ports, response_ms: None, os_fingerprint, os_accuracy, services });
     }
     Ok(devices)
 }
