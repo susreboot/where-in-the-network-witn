@@ -103,3 +103,31 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
         });
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_network;
+
+    #[test]
+    fn accepts_ipv4_cidr() {
+        let network = parse_network("192.168.10.0/24").expect("valid CIDR");
+        assert_eq!(network.prefix_len(), 24);
+    }
+
+    #[test]
+    fn accepts_single_ipv4_address() {
+        let network = parse_network("192.168.10.25").expect("valid IPv4 address");
+        assert_eq!(network.prefix_len(), 32);
+        assert_eq!(network.network().to_string(), "192.168.10.25");
+    }
+
+    #[test]
+    fn rejects_ranges_larger_than_initial_limit() {
+        assert!(parse_network("10.0.0.0/16").is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_input() {
+        assert!(parse_network("not-an-address").is_err());
+    }
+}
