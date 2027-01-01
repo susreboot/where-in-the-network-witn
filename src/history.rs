@@ -9,6 +9,7 @@ pub struct HistoryEntry {
     pub targets: String,
     pub duration_ms: i64,
     pub device_count: i64,
+    pub status: String,
 }
 
 fn database_path() -> Result<PathBuf, String> {
@@ -34,17 +35,26 @@ fn connect() -> Result<Connection, String> {
              devices_json TEXT NOT NULL
          );"
     ).map_err(|e| format!("Could not initialize scan history database: {e}"))?;
+    let has_status: bool = connection.prepare("PRAGMA table_info(scans)")
+        .and_then(|mut statement| statement.query_map([], |row| row.get::<_, String>(1)))
+        .map_err(|e| format!("Could not inspect scan history schema: {e}"))?
+        .filter_map(Result::ok)
+        .any(|name| name == "status");
+    if !has_status {
+        connection.execute("ALTER TABLE scans ADD COLUMN status TEXT NOT NULL DEFAULT 'Completed'", [])
+            .map_err(|e| format!("Could not update scan history schema: {e}"))?;
+    }
     Ok(connection)
 }
 
-pub fn save_scan(targets: &str, duration_ms: u128, devices: &[Device]) -> Result<(), String> {
+pub fn save_scan(targets: &str, duration_ms: u128, devices: &[Device], status: &str) -> Result<(), String> {
     let connection = connect()?;
     let json = serde_json::to_string(devices).map_err(|e| format!("Could not serialize scan results: {e}"))?;
     let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| format!("System clock error: {e}"))?.as_secs() as i64;
     connection.execute(
-        "INSERT INTO scans (scanned_at, targets, duration_ms, device_count, devices_json) VALUES (?1, ?2, ?3, ?4, ?5)",
-        params![timestamp, targets, duration_ms.min(i64::MAX as u128) as i64, devices.len() as i64, json],
+        "INSERT INTO scans (scanned_at, targets, duration_ms, device_count, devices_json, status) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![timestamp, targets, duration_ms.min(i64::MAX as u128) as i64, devices.len() as i64, json, status],
     ).map_err(|e| format!("Could not save scan history: {e}"))?;
     Ok(())
 }
@@ -52,11 +62,11 @@ pub fn save_scan(targets: &str, duration_ms: u128, devices: &[Device]) -> Result
 pub fn list_scans() -> Result<Vec<HistoryEntry>, String> {
     let connection = connect()?;
     let mut statement = connection.prepare(
-        "SELECT id, scanned_at, targets, duration_ms, device_count FROM scans ORDER BY scanned_at DESC, id DESC LIMIT 500"
+        "SELECT id, scanned_at, targets, duration_ms, device_count, status FROM scans ORDER BY scanned_at DESC, id DESC LIMIT 500"
     ).map_err(|e| format!("Could not read scan history: {e}"))?;
     let rows = statement.query_map([], |row| Ok(HistoryEntry {
         id: row.get(0)?, scanned_at: row.get(1)?, targets: row.get(2)?,
-        duration_ms: row.get(3)?, device_count: row.get(4)?,
+        duration_ms: row.get(3)?, device_count: row.get(4)?, status: row.get(5)?,
     })).map_err(|e| format!("Could not read scan history: {e}"))?;
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("Could not read scan history row: {e}"))
 }
@@ -131,7 +141,7 @@ mod tests {
 
     #[test]
     fn history_entry_stores_scan_metadata() {
-        let entry = HistoryEntry { id: 1, scanned_at: 1_700_000_000, targets: "192.168.1.0/24".into(), duration_ms: 2500, device_count: 12 };
+        let entry = HistoryEntry { id: 1, scanned_at: 1_700_000_000, targets: "192.168.1.0/24".into(), duration_ms: 2500, device_count: 12, status: "Completed".into() };
         assert_eq!(entry.device_count, 12);
         assert!(entry.targets.contains("/24"));
     }
