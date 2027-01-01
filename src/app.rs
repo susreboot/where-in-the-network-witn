@@ -48,7 +48,7 @@ fn load_preferences() -> Result<AppPreferences, String> {
     let mut preferences: AppPreferences = serde_json::from_str(&contents)
         .map_err(|error| format!("Could not parse preferences: {error}"))?;
     preferences.theme_mode = preferences.theme_mode.min(2);
-    if !["", "Resolved", "Unresolved", "Open ports"].contains(&preferences.inventory_host_filter.as_str()) {
+    if !["", "All devices", "Resolved", "Unresolved", "Open ports"].contains(&preferences.inventory_host_filter.as_str()) {
         preferences.inventory_host_filter.clear();
     }
     if !["", "IP address", "Hostname", "Manufacturer", "Open ports", "Response time"].contains(&preferences.inventory_sort.as_str()) {
