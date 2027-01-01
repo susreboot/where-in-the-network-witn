@@ -6,6 +6,7 @@ use std::sync::mpsc::Sender;
 pub struct Device {
     pub ip: Ipv4Addr,
     pub hostname: Option<String>,
+    pub hostname_source: Option<String>,
     pub mac_address: Option<String>,
     pub manufacturer: Option<String>,
     pub open_ports: Vec<u16>,
