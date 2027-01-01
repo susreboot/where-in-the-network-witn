@@ -393,34 +393,43 @@ pub fn export_noc_pdf(
     add(&mut summary, 42.0, 88.0, 8.0, "Only scan networks you are authorized to assess.", (100,112,124));
     pages.push(summary);
 
-    let mut map_page = Vec::new();
-    add(&mut map_page, 36.0, 555.0, 9.0, "WITN  /  SCAN TOPOLOGY LISTING".into(), (8,127,140));
-    add(&mut map_page, 36.0, 528.0, 19.0, "Scan-range inventory map".into(), (20,39,55));
-    add(&mut map_page, 36.0, 510.0, 8.0, "Devices are grouped by supplied CIDR ranges. These groupings are not verified physical or Layer-2 links.".into(), (90,108,124));
     let groups = report_map_groups(devices, targets);
-    let mut y = 476.0;
-    for (range, members) in groups {
-        if y < 70.0 { break; }
-        add(&mut map_page, 36.0, y, 10.0, format!("{range}  ·  {} HOST{}", members.len(), if members.len()==1 { "" } else { "S" }), (8,127,140));
-        y -= 19.0;
-        for chunk in members.chunks(4) {
-            for (col, device) in chunk.iter().enumerate() {
-                let x = 42.0 + col as f32 * 195.0;
-                let hostname = device.hostname.as_deref().unwrap_or("Unknown device");
-                let evidence = if !device.open_ports.is_empty() { "TCP response" }
-                    else if device.icmp_response_ms.is_some() { "ICMP reply" }
-                    else if device.mac_address.is_some() { "MAC observed" } else { "IP only" };
-                add(&mut map_page, x, y, 9.0, format!("{}  {}", device.ip, hostname.chars().take(24).collect::<String>()), (30,48,64));
-                add(&mut map_page, x, y-13.0, 7.0, format!("{}  |  {}", evidence, device.mac_address.as_deref().unwrap_or("MAC unavailable")), (100,112,124));
+    let mut map_pages: Vec<Vec<(f32, f32, f32, String, (u8,u8,u8))>> = Vec::new();
+    if groups.is_empty() {
+        let mut page = Vec::new();
+        add(&mut page, 36.0, 555.0, 9.0, "WITN  /  SCAN TOPOLOGY LISTING".into(), (8,127,140));
+        add(&mut page, 36.0, 528.0, 19.0, "Scan-range inventory map".into(), (20,39,55));
+        add(&mut page, 42.0, 460.0, 10.0, "No devices were discovered in this scan.".into(), (90,108,124));
+        map_pages.push(page);
+    } else {
+        for (range, members) in groups {
+            for (chunk_index, chunk) in members.chunks(32).enumerate() {
+                let mut page = Vec::new();
+                add(&mut page, 36.0, 555.0, 9.0, "WITN  /  SCAN TOPOLOGY LISTING".into(), (8,127,140));
+                add(&mut page, 36.0, 528.0, 19.0, "Scan-range inventory map".into(), (20,39,55));
+                add(&mut page, 36.0, 510.0, 8.0, "CIDR grouping is inferred from supplied targets; it is not verified physical or Layer-2 topology.".into(), (90,108,124));
+                add(&mut page, 36.0, 480.0, 10.0, format!("{range}  ·  {} HOST{}  ·  SECTION {}", members.len(), if members.len()==1 { "" } else { "S" }, chunk_index+1), (8,127,140));
+                let mut y = 452.0;
+                for (col_index, device) in chunk.iter().enumerate() {
+                    let col = col_index % 4;
+                    let row = col_index / 4;
+                    let x = 42.0 + col as f32 * 195.0;
+                    let row_y = y - row as f32 * 43.0;
+                    let hostname = device.hostname.as_deref().unwrap_or("Unknown device");
+                    let evidence = if !device.open_ports.is_empty() { "TCP response" }
+                        else if device.icmp_response_ms.is_some() { "ICMP reply" }
+                        else if device.mac_address.is_some() { "MAC observed" } else { "IP only" };
+                    add(&mut page, x, row_y, 8.0, format!("{}  {}", device.ip, hostname.chars().take(22).collect::<String>()), (30,48,64));
+                    add(&mut page, x, row_y-13.0, 7.0, format!("{}  |  {}", evidence, device.mac_address.as_deref().unwrap_or("MAC unavailable")), (100,112,124));
+                    let ports = if device.open_ports.is_empty() { "No TCP ports".into() } else { format!("TCP {}", device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",")) };
+                    add(&mut page, x, row_y-25.0, 7.0, ports, (8,127,140));
+                }
+                add(&mut page, 36.0, 30.0, 7.0, format!("{} discovered devices  |  Default gateway: {}", devices.len(), gateway.map(|v| v.to_string()).unwrap_or_else(|| "Unavailable".into())), (100,112,124));
+                map_pages.push(page);
             }
-            y -= 38.0;
-            if y < 70.0 { break; }
         }
-        y -= 10.0;
     }
-    if devices.is_empty() { add(&mut map_page, 42.0, 460.0, 10.0, "No devices were discovered in this scan.".into(), (90,108,124)); }
-    add(&mut map_page, 36.0, 35.0, 7.0, format!("{} discovered devices  |  Default gateway: {}", devices.len(), gateway.map(|v| v.to_string()).unwrap_or_else(|| "Unavailable".into())), (100,112,124));
-    pages.push(map_page);
+    pages.extend(map_pages);
 
     let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS"];
     let widths = [90.0_f32, 115.0, 115.0, 105.0, 72.0, 180.0, 52.0, 52.0];
