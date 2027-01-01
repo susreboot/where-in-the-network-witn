@@ -2129,7 +2129,10 @@ mod polish_tests {
             response_ms: None,
             icmp_response_ms: None,
             os_fingerprint: None,
+            os_fingerprint_source: None,
             os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
             services: Vec::new(),
         }
     }
