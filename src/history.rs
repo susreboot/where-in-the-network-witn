@@ -141,6 +141,7 @@ pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
                 if previous.manufacturer != device.manufacturer { details.push("Manufacturer changed".to_string()); }
                 if previous.open_ports != device.open_ports { details.push("Open TCP ports changed".to_string()); }
                 if previous.icmp_response_ms != device.icmp_response_ms { details.push("ICMP response status changed".to_string()); }
+                if previous.udp_responsive_ports != device.udp_responsive_ports { details.push("UDP protocol responses changed".to_string()); }
                 if previous.os_fingerprint != device.os_fingerprint { details.push("OS fingerprint changed".to_string()); }
                 if previous.services != device.services { details.push("Detected services changed".to_string()); }
                 if !details.is_empty() { comparison.changed.push(DeviceChange { ip: *ip, details }); }
@@ -293,7 +294,7 @@ pub fn export_noc_html(
             html_escape(&device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))
         ));
     }
-    if rows.is_empty() { rows.push_str("<tr><td colspan=\"8\" class=\"empty\">No devices were discovered.</td></tr>"); }
+    if rows.is_empty() { rows.push_str("<tr><td colspan=\"9\" class=\"empty\">No devices were discovered.</td></tr>"); }
 
     format!(r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -604,6 +605,15 @@ mod tests {
         let entry = HistoryEntry { id: 1, scanned_at: 1_700_000_000, targets: "192.168.1.0/24".into(), duration_ms: 2500, device_count: 12, status: "Completed".into() };
         assert_eq!(entry.device_count, 12);
         assert!(entry.targets.contains("/24"));
+    }
+
+    #[test]
+    fn inventory_csv_includes_udp_protocol_responses() {
+        let mut item = device([192, 168, 1, 15], vec![]);
+        item.udp_responsive_ports = vec![53, 123];
+        let csv = export_inventory_csv(&[item]);
+        assert!(csv.lines().next().unwrap().ends_with("UDP protocol responses"));
+        assert!(csv.contains("53; 123"));
     }
 
     #[test]
