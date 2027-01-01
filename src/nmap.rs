@@ -86,7 +86,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let os_match = host.descendants().find(|node| node.has_tag_name("osmatch"));
         let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string);
         let os_accuracy = os_match.and_then(|node| node.attribute("accuracy")).and_then(|value| value.parse::<u8>().ok());
-        devices.push(Device { ip, hostname, hostname_source: Some("Nmap".into()), mac_address, manufacturer, open_ports, response_ms: None, icmp_response_ms: None, os_fingerprint, os_accuracy, services });
+        devices.push(Device { ip, hostname, hostname_source: Some("Nmap".into()), mac_address, manufacturer, open_ports, response_ms: None, icmp_response_ms: None, udp_responsive_ports: Vec::new(), os_fingerprint, os_accuracy, services });
     }
     Ok(devices)
 }
