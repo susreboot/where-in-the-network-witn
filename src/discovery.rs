@@ -1,6 +1,6 @@
 use ipnet::Ipv4Net;
 use std::net::Ipv4Addr;
-use std::sync::mpsc::Sender;
+use std::sync::{atomic::AtomicBool, mpsc::Sender, Arc};
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Device {
@@ -22,6 +22,7 @@ pub enum ScanEvent {
     DeviceFound(Device),
     DeviceUpdated(Device),
     Finished,
+    Cancelled,
     Failed(String),
 }
 
@@ -32,6 +33,7 @@ pub struct DiscoveryRequest {
     pub networks: Vec<Ipv4Net>,
     /// TCP ports selected for this scan.
     pub tcp_ports: Vec<u16>,
+    pub cancel: Arc<AtomicBool>,
 }
 
 /// Discovery providers report observations through the same event contract.
