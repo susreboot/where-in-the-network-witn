@@ -701,6 +701,47 @@ mod tests {
 
 
     #[test]
+    fn derives_windows_os_hint_only_from_combined_port_evidence() {
+        let mut item = crate::discovery::Device {
+            ip: Ipv4Addr::new(192, 168, 1, 25),
+            hostname: None, hostname_source: None, mac_address: None, manufacturer: None,
+            open_ports: vec![135, 445], response_ms: None, icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(), os_fingerprint: None,
+            os_fingerprint_source: None, os_accuracy: None,
+            device_type: None, device_type_source: None, services: Vec::new(),
+        };
+        super::enrich_device_identity(&mut item);
+        assert_eq!(item.os_fingerprint.as_deref(), Some("Likely Microsoft Windows (TCP port heuristic)"));
+        assert_eq!(item.os_fingerprint_source.as_deref(), Some("TCP port heuristic"));
+        assert_eq!(item.device_type.as_deref(), Some("Windows / SMB host candidate"));
+    }
+
+    #[test]
+    fn classifies_network_equipment_from_vendor_and_printer_from_services() {
+        let mut router = crate::discovery::Device {
+            ip: Ipv4Addr::new(192, 168, 1, 1), hostname: None, hostname_source: None,
+            mac_address: Some("00:05:85:11:22:33".into()), manufacturer: None,
+            open_ports: vec![22, 443], response_ms: None, icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(), os_fingerprint: None,
+            os_fingerprint_source: None, os_accuracy: None,
+            device_type: None, device_type_source: None, services: Vec::new(),
+        };
+        super::enrich_device_identity(&mut router);
+        assert_eq!(router.manufacturer.as_deref(), Some("Juniper Networks"));
+        assert_eq!(router.device_type.as_deref(), Some("Network infrastructure candidate"));
+        assert_eq!(router.device_type_source.as_deref(), Some("MAC vendor"));
+
+        let mut printer = router.clone();
+        printer.manufacturer = None;
+        printer.mac_address = None;
+        printer.open_ports = vec![9100];
+        printer.device_type = None;
+        printer.device_type_source = None;
+        super::enrich_device_identity(&mut printer);
+        assert_eq!(printer.device_type.as_deref(), Some("Printer candidate"));
+    }
+
+    #[test]
     fn normalizes_and_rejects_invalid_mac_addresses() {
         assert_eq!(super::normalize_mac_address("AA-BB-CC-DD-EE-FF").as_deref(), Some("aa:bb:cc:dd:ee:ff"));
         assert_eq!(super::normalize_mac_address("00:00:00:00:00:00"), None);
