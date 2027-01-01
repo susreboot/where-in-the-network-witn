@@ -430,7 +430,7 @@ impl WitnApp {
                         }
                         if device.mac_address.is_some() {
                             existing.mac_address = device.mac_address;
-                            existing.manufacturer = device.manufacturer;
+                            if device.manufacturer.is_some() { existing.manufacturer = device.manufacturer; }
                         }
                         for port in device.open_ports {
                             if !existing.open_ports.contains(&port) { existing.open_ports.push(port); }
@@ -453,7 +453,7 @@ impl WitnApp {
                     if let Some(device) = self.devices.iter_mut().find(|device| device.ip == update.ip) {
                         if update.mac_address.is_some() {
                             device.mac_address = update.mac_address;
-                            device.manufacturer = update.manufacturer;
+                            if update.manufacturer.is_some() { device.manufacturer = update.manufacturer; }
                         }
                         if device.hostname.is_none() && update.hostname.is_some() {
                             device.hostname = update.hostname;
