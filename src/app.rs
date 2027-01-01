@@ -368,6 +368,7 @@ impl WitnApp {
         match self.inventory_sort.as_str() {
             "Hostname" => devices.sort_by_key(|d| d.hostname.as_deref().unwrap_or("").to_lowercase()),
             "Manufacturer" => devices.sort_by_key(|d| d.manufacturer.as_deref().unwrap_or("").to_lowercase()),
+            "Device type" => devices.sort_by_key(|d| device_type_label(d).to_lowercase()),
             "Open ports" => devices.sort_by_key(|d| std::cmp::Reverse(d.open_ports.len())),
             "Response time" => devices.sort_by(|a, b| a.response_ms.cmp(&b.response_ms)),
             _ => devices.sort_by_key(|d| d.ip),
@@ -1279,7 +1280,7 @@ impl eframe::App for WitnApp {
                         .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                             egui::ScrollArea::horizontal().max_height(300.0).show(ui, |ui| {
                                 egui::Grid::new("historical_scan_devices").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                    for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "UDP RESPONSES", "OS FINGERPRINT"] {
+                                    for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "DEVICE TYPE", "TYPE SOURCE", "OPEN TCP PORTS", "UDP RESPONSES", "OS FINGERPRINT", "OS SOURCE"] {
                                         ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                     }
                                     ui.end_row();
@@ -1288,9 +1289,12 @@ impl eframe::App for WitnApp {
                                         ui.label(device.hostname.as_deref().unwrap_or("Unknown"));
                                         ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                         ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                                        ui.label(device.device_type.as_deref().unwrap_or("Unclassified"));
+                                        ui.label(device.device_type_source.as_deref().unwrap_or("-"));
                                         ui.label(if device.open_ports.is_empty() { "-".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                                         ui.label(if device.udp_responsive_ports.is_empty() { "-".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                                         ui.label(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"));
+                                        ui.label(device.os_fingerprint_source.as_deref().unwrap_or("-"));
                                         ui.end_row();
                                     }
                                 });
@@ -1360,7 +1364,7 @@ impl eframe::App for WitnApp {
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN TCP PORTS", "UDP REPLIES", "ICMP", "SERVICE DETAILS"] {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "DEVICE TYPE", "TYPE SOURCE", "OS FINGERPRINT", "OS SOURCE", "OPEN TCP PORTS", "UDP REPLIES", "ICMP", "SERVICE DETAILS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -1370,11 +1374,14 @@ impl eframe::App for WitnApp {
                                     ui.label(device.hostname_source.as_deref().unwrap_or("-"));
                                     ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                     ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                                    ui.label(device.device_type.as_deref().unwrap_or("Unclassified"));
+                                    ui.label(device.device_type_source.as_deref().unwrap_or("-"));
                                     ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()));
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
                                         device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
                                     });
                                     ui.label(if device.udp_responsive_ports.is_empty() { "-".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
+                                    ui.label(device.os_fingerprint_source.as_deref().unwrap_or("-"));
                                     ui.label(device.icmp_response_ms.map(|ms| format!("Yes ({ms} ms)")).unwrap_or_else(|| "No reply / not enabled".into()));
                                     ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
                                     ui.end_row();
@@ -1561,7 +1568,7 @@ impl eframe::App for WitnApp {
                         ui.vertical(|ui| {
                             ui.label(egui::RichText::new("SEARCH").size(9.0).strong().color(muted()));
                             ui.add_sized([300.0, 28.0], egui::TextEdit::singleline(&mut self.inventory_search)
-                                .hint_text("IP, hostname, MAC, vendor, OS..."));
+                                .hint_text("IP, hostname, MAC, vendor, device type, OS..."));
                         });
                         ui.vertical(|ui| {
                             ui.label(egui::RichText::new("TCP PORT").size(9.0).strong().color(muted()));
@@ -1583,7 +1590,7 @@ impl eframe::App for WitnApp {
                             egui::ComboBox::from_id_salt("inventory_sort")
                                 .width(145.0)
                                 .selected_text(&self.inventory_sort).show_ui(ui, |ui| {
-                                    for option in ["IP address", "Hostname", "Manufacturer", "Open ports", "Response time"] {
+                                    for option in ["IP address", "Hostname", "Manufacturer", "Device type", "Open ports", "Response time"] {
                                         ui.selectable_value(&mut self.inventory_sort, option.to_string(), option);
                                     }
                                 });
