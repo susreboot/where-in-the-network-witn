@@ -214,6 +214,8 @@ pub fn export_noc_csv(
         checked.to_string(), total.to_string(), gateway.map(|ip| ip.to_string()).unwrap_or_default(),
         devices.len().to_string(), identified.to_string(),
     ];
+    let mut summary = summary;
+    summary.extend(std::iter::repeat_n(String::new(), 11));
     output.push_str(&csv_row(&summary));
     output.push('\n');
     for device in devices {
