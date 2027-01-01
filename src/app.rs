@@ -1326,31 +1326,51 @@ impl eframe::App for WitnApp {
             egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(10)).inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    ui.add(egui::TextEdit::singleline(&mut self.inventory_search)
-                        .hint_text("Search IP, hostname, MAC, vendor, OS, service or port")
-                        .desired_width(320.0));
-                    ui.add(egui::TextEdit::singleline(&mut self.inventory_port_filter)
-                        .hint_text("TCP port").desired_width(76.0));
-                    egui::ComboBox::from_id_salt("inventory_host_filter")
-                        .selected_text(&self.inventory_host_filter).show_ui(ui, |ui| {
-                            for option in ["All devices", "Resolved", "Unresolved", "Open ports"] {
-                                ui.selectable_value(&mut self.inventory_host_filter, option.to_string(), option);
+                egui::Grid::new("inventory_filter_grid")
+                    .num_columns(5)
+                    .spacing([12.0, 5.0])
+                    .show(ui, |ui| {
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new("SEARCH").size(9.0).strong().color(muted()));
+                            ui.add_sized([300.0, 28.0], egui::TextEdit::singleline(&mut self.inventory_search)
+                                .hint_text("IP, hostname, MAC, vendor, OS..."));
+                        });
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new("TCP PORT").size(9.0).strong().color(muted()));
+                            ui.add_sized([92.0, 28.0], egui::TextEdit::singleline(&mut self.inventory_port_filter)
+                                .hint_text("e.g. 443"));
+                        });
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new("DEVICE FILTER").size(9.0).strong().color(muted()));
+                            egui::ComboBox::from_id_salt("inventory_host_filter")
+                                .width(145.0)
+                                .selected_text(&self.inventory_host_filter).show_ui(ui, |ui| {
+                                    for option in ["All devices", "Resolved", "Unresolved", "Open ports"] {
+                                        ui.selectable_value(&mut self.inventory_host_filter, option.to_string(), option);
+                                    }
+                                });
+                        });
+                        ui.vertical(|ui| {
+                            ui.label(egui::RichText::new("SORT BY").size(9.0).strong().color(muted()));
+                            egui::ComboBox::from_id_salt("inventory_sort")
+                                .width(145.0)
+                                .selected_text(&self.inventory_sort).show_ui(ui, |ui| {
+                                    for option in ["IP address", "Hostname", "Manufacturer", "Open ports", "Response time"] {
+                                        ui.selectable_value(&mut self.inventory_sort, option.to_string(), option);
+                                    }
+                                });
+                        });
+                        ui.vertical(|ui| {
+                            ui.add_space(14.0);
+                            if ui.add_sized([64.0, 28.0], egui::Button::new("Clear")).clicked() {
+                                self.inventory_search.clear();
+                                self.inventory_port_filter.clear();
+                                self.inventory_host_filter = "All devices".into();
+                                self.inventory_sort = "IP address".into();
                             }
                         });
-                    egui::ComboBox::from_id_salt("inventory_sort")
-                        .selected_text(format!("Sort: {}", self.inventory_sort)).show_ui(ui, |ui| {
-                            for option in ["IP address", "Hostname", "Manufacturer", "Open ports", "Response time"] {
-                                ui.selectable_value(&mut self.inventory_sort, option.to_string(), option);
-                            }
-                        });
-                    if ui.button("Clear").clicked() {
-                        self.inventory_search.clear();
-                        self.inventory_port_filter.clear();
-                        self.inventory_host_filter = "All devices".into();
-                        self.inventory_sort = "IP address".into();
-                    }
-                });
+                        ui.end_row();
+                    });
                 if !self.inventory_port_filter.trim().is_empty()
                     && self.inventory_port_filter.trim().parse::<u16>().map_or(true, |port| port == 0) {
                     ui.colored_label(warning(), "Enter a valid TCP port number from 1 to 65535.");
