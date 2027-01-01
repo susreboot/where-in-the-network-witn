@@ -4,6 +4,7 @@ mod scanner;
 mod nmap;
 mod snmp_discovery;
 mod credential_store;
+mod history;
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
