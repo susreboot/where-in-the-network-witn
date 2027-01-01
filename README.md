@@ -119,3 +119,6 @@ MIT. See [LICENSE](LICENSE) once added.
 
 ### Theme contrast improvements
 The light theme uses darker foreground colors for device-map labels and port badges, stronger borders around device cards, and a high-contrast credential-vault label. Credential security explanatory text is also rendered with the primary text color for readability. Dark-theme port badge colors remain tuned for dark surfaces.
+
+### Navigation fix
+- Selecting NOC now exits Scan History before displaying the NOC workspace, so navigation works directly between those sections.
