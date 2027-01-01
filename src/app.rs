@@ -148,9 +148,45 @@ pub struct WitnApp {
     history_comparison: Option<crate::history::ScanComparison>,
     history_error: Option<String>,
     scan_started: Option<std::time::Instant>,
+    inventory_search: String,
+    inventory_port_filter: String,
+    inventory_host_filter: String,
+    inventory_sort: String,
 }
 
 impl WitnApp {
+    fn filtered_inventory(&self) -> Vec<Device> {
+        let query = self.inventory_search.trim().to_lowercase();
+        let port_filter = self.inventory_port_filter.trim().parse::<u16>().ok();
+        let mut devices: Vec<Device> = self.devices.iter().filter(|device| {
+            let searchable = format!("{} {} {} {} {} {} {}",
+                device.ip, device.hostname.as_deref().unwrap_or(""),
+                device.mac_address.as_deref().unwrap_or(""),
+                device.manufacturer.as_deref().unwrap_or(""),
+                device.os_fingerprint.as_deref().unwrap_or(""),
+                device.services.join(" "),
+                device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(" ")
+            ).to_lowercase();
+            let query_matches = query.is_empty() || searchable.contains(&query);
+            let port_matches = port_filter.map_or(true, |port| (1..=65535).contains(&port) && device.open_ports.contains(&port));
+            let host_matches = match self.inventory_host_filter.as_str() {
+                "Resolved" => device.hostname.is_some(),
+                "Unresolved" => device.hostname.is_none(),
+                "Open ports" => !device.open_ports.is_empty(),
+                _ => true,
+            };
+            query_matches && port_matches && host_matches
+        }).cloned().collect();
+        match self.inventory_sort.as_str() {
+            "Hostname" => devices.sort_by_key(|d| d.hostname.as_deref().unwrap_or("").to_lowercase()),
+            "Manufacturer" => devices.sort_by_key(|d| d.manufacturer.as_deref().unwrap_or("").to_lowercase()),
+            "Open ports" => devices.sort_by_key(|d| std::cmp::Reverse(d.open_ports.len())),
+            "Response time" => devices.sort_by_key(|d| d.response_ms.unwrap_or(u32::MAX)),
+            _ => devices.sort_by_key(|d| d.ip),
+        }
+        devices
+    }
+
     fn begin_scan(&mut self) {
         match scanner::parse_networks(&self.network) {
             Ok(networks) => {
@@ -971,15 +1007,45 @@ impl eframe::App for WitnApp {
             });
 
             ui.add_space(20.0);
+            let visible_devices = self.filtered_inventory();
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Discovered devices").size(16.0).strong());
-                ui.label(egui::RichText::new(format!("{} found", self.devices.len())).size(10.0).color(muted()));
+                ui.label(egui::RichText::new(format!("{} shown / {} discovered", visible_devices.len(), self.devices.len())).size(10.0).color(muted()));
             });
             ui.add_space(8.0);
 
             egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
                 .corner_radius(egui::CornerRadius::same(10)).inner_margin(egui::Margin::same(10))
                 .show(ui, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add(egui::TextEdit::singleline(&mut self.inventory_search)
+                        .hint_text("Search IP, hostname, MAC, vendor, OS, service or port")
+                        .desired_width(320.0));
+                    ui.add(egui::TextEdit::singleline(&mut self.inventory_port_filter)
+                        .hint_text("TCP port").desired_width(76.0));
+                    egui::ComboBox::from_id_salt("inventory_host_filter")
+                        .selected_text(&self.inventory_host_filter).show_ui(ui, |ui| {
+                            for option in ["All devices", "Resolved", "Unresolved", "Open ports"] {
+                                ui.selectable_value(&mut self.inventory_host_filter, option.to_string(), option);
+                            }
+                        });
+                    egui::ComboBox::from_id_salt("inventory_sort")
+                        .selected_text(format!("Sort: {}", self.inventory_sort)).show_ui(ui, |ui| {
+                            for option in ["IP address", "Hostname", "Manufacturer", "Open ports", "Response time"] {
+                                ui.selectable_value(&mut self.inventory_sort, option.to_string(), option);
+                            }
+                        });
+                    if ui.button("Clear").clicked() {
+                        self.inventory_search.clear();
+                        self.inventory_port_filter.clear();
+                        self.inventory_host_filter = "All devices".into();
+                        self.inventory_sort = "IP address".into();
+                    }
+                });
+                if !self.inventory_port_filter.trim().is_empty()
+                    && self.inventory_port_filter.trim().parse::<u16>().map_or(true, |port| port == 0) {
+                    ui.colored_label(warning(), "Enter a valid TCP port number from 1 to 65535.");
+                }
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
@@ -987,9 +1053,7 @@ impl eframe::App for WitnApp {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                         }
                         ui.end_row();
-                        let mut sorted = self.devices.clone();
-                        sorted.sort_by_key(|device| device.ip);
-                        for device in sorted {
+                        for device in visible_devices {
                             ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan()));
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
                             ui.label(device.hostname_source.as_deref().unwrap_or("-"));
@@ -1008,12 +1072,12 @@ impl eframe::App for WitnApp {
                         ui.vertical_centered(|ui| {
                             ui.label(egui::RichText::new(if self.scanning { "Looking for devices..." } else if self.completed { "No devices responded on the checked TCP ports." } else { "Your discovered devices will appear here." })
                                 .size(12.0).color(muted()));
-                            if self.completed {
-                                ui.label(egui::RichText::new("A quiet result does not prove a device is offline. Firewalls may block connection attempts.")
-                                    .size(10.0).color(muted()));
-                            }
                         });
+                    } else if visible_devices.is_empty() {
                         ui.add_space(18.0);
+                        ui.vertical_centered(|ui| {
+                            ui.label(egui::RichText::new("No devices match the current search and filters.").size(12.0).color(muted()));
+                        });
                     }
                 });
             });
