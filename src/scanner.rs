@@ -1,3 +1,5 @@
+use crate::discovery::{DiscoveryProvider, DiscoveryRequest};
+pub use crate::discovery::{Device, ScanEvent};
 use ipnet::Ipv4Net;
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
@@ -6,26 +8,25 @@ use std::{
 };
 use tokio::{net::TcpStream, task::JoinSet, time::timeout};
 
-#[derive(Clone, Debug)]
-pub struct Device {
-    pub ip: Ipv4Addr,
-    pub hostname: Option<String>,
-    pub mac_address: Option<String>,
-    pub manufacturer: Option<String>,
-    pub open_ports: Vec<u16>,
-    pub response_ms: Option<u128>,
-}
-
-#[derive(Clone, Debug)]
-pub enum ScanEvent {
-    Progress { checked: usize, total: usize },
-    DeviceFound(Device),
-    DeviceUpdated(Device),
-    Finished,
-    Failed(String),
-}
-
 const PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
+const TCP_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
+
+/// Performs TCP connect checks independently of target enumeration and
+/// host enrichment. A successful connect is evidence that the port accepted
+/// a TCP connection, not a definitive service or version identification.
+async fn scan_tcp_ports(ip: Ipv4Addr, ports: &[u16], connect_timeout: Duration) -> Vec<u16> {
+    let mut open_ports = Vec::new();
+    for port in ports {
+        let address = SocketAddr::new(IpAddr::V4(ip), *port);
+        if timeout(connect_timeout, TcpStream::connect(address))
+            .await
+            .is_ok_and(|result| result.is_ok())
+        {
+            open_ports.push(*port);
+        }
+    }
+    open_ports
+}
 /// Read the operating system's neighbor/ARP cache after probes have populated it.
 /// MAC discovery is only expected for devices on the same local Layer-2 segment.
 fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
@@ -150,8 +151,16 @@ pub fn target_count(networks: &[Ipv4Net]) -> usize {
     targets.len()
 }
 
-pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
-    std::thread::spawn(move || {
+pub struct TcpConnectProvider;
+
+impl DiscoveryProvider for TcpConnectProvider {
+    fn id(&self) -> &'static str { "tcp-connect" }
+
+    fn display_name(&self) -> &'static str { "TCP connect discovery" }
+
+    fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
+        let networks = request.networks;
+        std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .worker_threads(4)
@@ -190,17 +199,7 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
                     let started = std::time::Instant::now();
-                    let mut open_ports = Vec::new();
-
-                    for port in PORTS {
-                        let address = SocketAddr::new(IpAddr::V4(ip), *port);
-                        if timeout(Duration::from_millis(450), TcpStream::connect(address))
-                            .await
-                            .is_ok_and(|result| result.is_ok())
-                        {
-                            open_ports.push(*port);
-                        }
-                    }
+                    let open_ports = scan_tcp_ports(ip, PORTS, TCP_CONNECT_TIMEOUT).await;
 
                     if !open_ports.is_empty() {
                         let hostname = tokio::task::spawn_blocking(move || {
@@ -244,7 +243,7 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
             }
             let _ = sender.send(ScanEvent::Finished);
         });
-    });
+    }
 }
 
 #[cfg(test)]
