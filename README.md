@@ -116,7 +116,9 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ### Stage 2 — Finish core usability and polish
 - [ ] Persist user preferences, including theme and inventory view settings.
-- [ ] Consistent device classification, status labels, empty states, and error messages.
+- [x] Remove duplicate workspace navigation and redundant Settings entry points.
+- [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
+- [ ] Consistent device classification, status labels, and error messages.
 - [ ] Review spacing, typography, keyboard navigation, and resizing across workspaces.
 - [ ] Improve topology readability and distinguish observed facts from inferred grouping.
 - [ ] Add history retention and deletion controls.
@@ -143,6 +145,10 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [ ] Windows installer, application branding, and signed release workflow.
 
 **Development rule:** finish and verify the simple core workflows before expanding into complex integrations or monitoring. Discovery remains read-only and limited to networks the operator is authorized to assess.
+
+## UI polish notes
+
+The workspace navigation presents one entry per destination. Settings is accessed from the sidebar rather than duplicated in the top bar. Inventory empty states distinguish an unpopulated inventory from filters that hide existing results, and the filtered-empty state provides a one-click reset.
 
 ## Interface themes
 
