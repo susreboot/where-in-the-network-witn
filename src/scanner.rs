@@ -126,7 +126,7 @@ fn is_mac_address(value: &str) -> bool {
 }
 
 /// Small offline vendor map. Unknown prefixes remain explicitly unidentified.
-fn manufacturer_for_mac(mac: &str) -> Option<String> {
+pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
     let prefix = mac.replace('-', ":").to_ascii_uppercase();
     let prefix = prefix.get(..8)?;
     let vendor = match prefix {
