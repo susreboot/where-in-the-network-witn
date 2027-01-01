@@ -124,6 +124,13 @@ pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
             networks.push(network);
         }
     }
+
+    let total = target_count(&networks);
+    if total > MAX_ADDRESSES_PER_SCAN {
+        return Err(format!(
+            "This target list contains {total} unique addresses. The current total scan limit is {MAX_ADDRESSES_PER_SCAN}."
+        ));
+    }
     Ok(networks)
 }
 
