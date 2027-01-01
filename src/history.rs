@@ -140,6 +140,7 @@ pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
                 if previous.mac_address != device.mac_address { details.push("MAC address changed".to_string()); }
                 if previous.manufacturer != device.manufacturer { details.push("Manufacturer changed".to_string()); }
                 if previous.open_ports != device.open_ports { details.push("Open TCP ports changed".to_string()); }
+                if previous.icmp_response_ms != device.icmp_response_ms { details.push("ICMP response status changed".to_string()); }
                 if previous.os_fingerprint != device.os_fingerprint { details.push("OS fingerprint changed".to_string()); }
                 if previous.services != device.services { details.push("Detected services changed".to_string()); }
                 if !details.is_empty() { comparison.changed.push(DeviceChange { ip: *ip, details }); }
@@ -184,11 +185,12 @@ fn device_csv_fields(device: &Device) -> Vec<String> {
         device.os_accuracy.map(|value| value.to_string()).unwrap_or_default(),
         device.services.join("; "),
         device.response_ms.map(|value| value.to_string()).unwrap_or_default(),
+        device.icmp_response_ms.map(|value| value.to_string()).unwrap_or_default(),
     ]
 }
 
 pub fn export_inventory_csv(devices: &[Device]) -> String {
-    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\n");
+    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms\n");
     for device in devices {
         output.push_str(&csv_row(&device_csv_fields(device)));
         output.push('\n');
@@ -207,7 +209,7 @@ pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
                 entry.id.to_string(), scanned_at, entry.targets.clone(), entry.duration_ms.to_string(),
                 entry.status.clone(), entry.device_count.to_string(),
             ];
-            fields.extend(std::iter::repeat_n(String::new(), 10));
+            fields.extend(std::iter::repeat_n(String::new(), 11));
             output.push_str(&csv_row(&fields));
             output.push('\n');
         } else {
@@ -239,6 +241,7 @@ mod tests {
             manufacturer: None,
             open_ports: ports,
             response_ms: None,
+            icmp_response_ms: None,
             os_fingerprint: None,
             os_accuracy: None,
             services: Vec::new(),
