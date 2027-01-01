@@ -169,6 +169,9 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
             // The UI already received DeviceFound events, so emit updates for
             // matching IPs after the neighbor table has been read.
             for (ip, mac) in neighbors {
+                if !network.contains(&ip) {
+                    continue;
+                }
                 let _ = sender.send(ScanEvent::DeviceUpdated(Device {
                     ip,
                     hostname: None,
@@ -203,6 +206,20 @@ mod tests {
     #[test]
     fn rejects_ranges_larger_than_initial_limit() {
         assert!(parse_network("10.0.0.0/16").is_err());
+    }
+
+    #[test]
+    fn recognizes_mac_address_formats() {
+        assert!(super::is_mac_address("aa-bb-cc-dd-ee-ff"));
+        assert!(super::is_mac_address("aa:bb:cc:dd:ee:ff"));
+        assert!(!super::is_mac_address("aa:bb:cc"));
+    }
+
+    #[test]
+    fn identifies_known_manufacturer_prefixes() {
+        assert_eq!(super::manufacturer_for_mac("00:1B:63:12:34:56").as_deref(), Some("Apple"));
+        assert_eq!(super::manufacturer_for_mac("00:50:56:12:34:56").as_deref(), Some("VMware"));
+        assert_eq!(super::manufacturer_for_mac("AA:BB:CC:DD:EE:FF"), None);
     }
 
     #[test]
