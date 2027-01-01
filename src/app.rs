@@ -48,11 +48,11 @@ fn load_preferences() -> Result<AppPreferences, String> {
     let mut preferences: AppPreferences = serde_json::from_str(&contents)
         .map_err(|error| format!("Could not parse preferences: {error}"))?;
     preferences.theme_mode = preferences.theme_mode.min(2);
-    if !["", "All devices", "Resolved", "Unresolved", "Open ports"].contains(&preferences.inventory_host_filter.as_str()) {
-        preferences.inventory_host_filter.clear();
+    if !["All devices", "Resolved", "Unresolved", "Open ports"].contains(&preferences.inventory_host_filter.as_str()) {
+        preferences.inventory_host_filter = "All devices".into();
     }
-    if !["", "IP address", "Hostname", "Manufacturer", "Open ports", "Response time"].contains(&preferences.inventory_sort.as_str()) {
-        preferences.inventory_sort.clear();
+    if !["IP address", "Hostname", "Manufacturer", "Open ports", "Response time"].contains(&preferences.inventory_sort.as_str()) {
+        preferences.inventory_sort = "IP address".into();
     }
     Ok(preferences)
 }
@@ -95,7 +95,7 @@ fn device_type_label(device: &Device) -> &'static str {
     let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
 
-    if ["cisco", "juniper", "aruba", "hewlett", "hpe", "fortinet", "palo alto", "ubiquiti", "ruckus", "extreme"]
+    if ["cisco", "juniper", "aruba", "fortinet", "palo alto", "ubiquiti", "ruckus", "extreme"]
         .iter().any(|vendor| manufacturer.contains(vendor)) {
         "Network infrastructure"
     } else if os.contains("windows") {
