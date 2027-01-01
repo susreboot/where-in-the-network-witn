@@ -23,6 +23,7 @@ The first milestone includes:
 - Read-only IF-MIB interface inventory using bounded SNMP GETNEXT walks: interface description, MAC address, administrative/operational status, MTU, and reported speed.
 - Read-only Q-BRIDGE-MIB VLAN discovery: VLAN IDs/names and observed port PVID assignments.
 - Read-only LLDP-MIB neighbor discovery: remote system name/description, remote port, chassis ID, and local receiving port index.
+- A visual LLDP neighborhood view for the currently queried device, including observed local-to-remote port relationships.
 - Font-independent vector-drawn interface icons rendered by egui, avoiding missing Unicode icon glyphs.
 
 ## Important discovery limitation
@@ -53,7 +54,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 2. Multi-subnet scanning across directly connected and routed IPv4 networks.
 3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
 4. Expanded device identification and manufacturer/OUI coverage.
-5. User-configurable port checks, service hints, topology visualization, and CSV export.
+5. Expand topology visualization to combine observations from multiple queried devices, verify reciprocal LLDP links, and support CSV export.
 6. Windows packaging, installer, icons, and automated release builds.
 
 ## Technology
