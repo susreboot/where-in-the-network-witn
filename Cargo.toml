@@ -1,6 +1,6 @@
 [package]
 name = "witn"
-version = "0.2.4"
+version = "0.2.5"
 edition = "2021"
 description = "WITN — Where in the Network. A clear, modern network discovery tool."
 license = "MIT"
