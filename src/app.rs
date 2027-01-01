@@ -729,7 +729,7 @@ impl eframe::App for WitnApp {
             ui.add_space(18.0);
             egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
-                    draw_discovered_topology(ui, &self.devices, &self.network);
+                    draw_discovered_topology(ui, &self.devices, &self.network, self.gateway_ip);
                 });
 
             ui.add_space(22.0);
