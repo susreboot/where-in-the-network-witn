@@ -17,7 +17,13 @@ pub struct Device {
     #[serde(default)]
     pub udp_responsive_ports: Vec<u16>,
     pub os_fingerprint: Option<String>,
+    #[serde(default)]
+    pub os_fingerprint_source: Option<String>,
     pub os_accuracy: Option<u8>,
+    #[serde(default)]
+    pub device_type: Option<String>,
+    #[serde(default)]
+    pub device_type_source: Option<String>,
     pub services: Vec<String>,
 }
 
