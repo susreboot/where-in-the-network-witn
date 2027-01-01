@@ -243,6 +243,7 @@ pub fn window_icon() -> egui::IconData {
 pub struct WitnApp {
     network: String,
     tcp_ports: String,
+    tcp_profile: String,
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
@@ -1321,12 +1322,30 @@ impl eframe::App for WitnApp {
                 });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("TCP PROFILE").size(10.0).strong().color(cyan()));
+                    let selected_profile = if self.tcp_profile.is_empty() { "Common" } else { self.tcp_profile.as_str() };
+                    egui::ComboBox::from_id_salt("tcp_scan_profile")
+                        .selected_text(selected_profile)
+                        .show_ui(ui, |ui| {
+                            for profile in ["Common", "Windows / SMB", "Network infrastructure", "Web services", "Custom"] {
+                                if ui.selectable_value(&mut self.tcp_profile, profile.to_string(), profile).clicked() {
+                                    if let Some(ports) = scanner::tcp_ports_for_profile(profile) {
+                                        self.tcp_ports = ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ");
+                                    } else {
+                                        self.tcp_ports.clear();
+                                    }
+                                }
+                            }
+                        });
                     ui.label(egui::RichText::new("TCP PORTS").size(10.0).strong().color(cyan()));
-                    ui.add(egui::TextEdit::singleline(&mut self.tcp_ports)
-                        .hint_text("Default: 22, 53, 80, 135, 139, 443, 445, 3389")
-                        .desired_width(430.0));
+                    let port_edit = ui.add(egui::TextEdit::singleline(&mut self.tcp_ports)
+                        .hint_text("Common profile ports")
+                        .desired_width(390.0));
+                    if port_edit.changed() {
+                        self.tcp_profile = "Custom".to_string();
+                    }
                 });
-                ui.label(egui::RichText::new("Leave blank for common ports, or enter up to 128 comma/space-separated ports. ARP neighbor-cache discovery runs independently of TCP responses.")
+                ui.label(egui::RichText::new("Choose a focused preset or Custom. Custom accepts up to 128 comma/space-separated TCP ports. ARP neighbor-cache discovery remains independent of TCP responses.")
                     .size(10.0).color(muted()));
                 ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
                     .size(10.0).color(muted()));
