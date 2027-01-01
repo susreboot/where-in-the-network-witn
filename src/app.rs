@@ -138,6 +138,12 @@ pub struct WitnApp {
     nmap_busy: bool,
     nmap_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
     nmap_notice: Option<String>,
+    history_open: bool,
+    history_entries: Vec<crate::history::HistoryEntry>,
+    history_selected: Option<i64>,
+    history_devices: Vec<Device>,
+    history_error: Option<String>,
+    scan_started: Option<std::time::Instant>,
 }
 
 impl WitnApp {
@@ -151,6 +157,7 @@ impl WitnApp {
                 self.total = scanner::target_count(&networks);
                 self.selected = None;
                 self.completed = false;
+                self.scan_started = Some(std::time::Instant::now());
                 self.scanning = true;
                 self.receiver = Some(rx);
                 match scanner::parse_tcp_ports(&self.tcp_ports) {
@@ -215,6 +222,14 @@ impl WitnApp {
                 ScanEvent::Finished => {
                     self.scanning = false;
                     self.completed = true;
+                    let duration = self.scan_started.take().map(|started| started.elapsed().as_millis()).unwrap_or(0);
+                    match crate::history::save_scan(&self.network, duration, &self.devices) {
+                        Ok(()) => {
+                            self.history_error = None;
+                            self.history_entries = crate::history::list_scans().unwrap_or_default();
+                        }
+                        Err(message) => self.history_error = Some(message),
+                    }
                     keep_receiver = false;
                     break;
                 }
