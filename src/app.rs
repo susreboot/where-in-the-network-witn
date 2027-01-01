@@ -25,20 +25,21 @@ fn save_csv_file(_default_name: &str, _contents: &str) -> Result<Option<std::pat
 }
 
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static NEON_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-fn bg() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(242, 246, 250) } else { egui::Color32::from_rgb(10, 15, 24) } }
-fn panel() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(255, 255, 255) } else { egui::Color32::from_rgb(17, 25, 38) } }
-fn panel_alt() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(232, 239, 246) } else { egui::Color32::from_rgb(21, 31, 46) } }
-fn border() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(202, 214, 226) } else { egui::Color32::from_rgb(39, 53, 72) } }
-fn cyan() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 126, 150) } else { egui::Color32::from_rgb(43, 210, 224) } }
-fn muted() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(91, 108, 126) } else { egui::Color32::from_rgb(137, 155, 176) } }
-fn white() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(27, 39, 52) } else { egui::Color32::from_rgb(232, 240, 248) } }
-fn green() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
-fn danger() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(176, 48, 48) } else { egui::Color32::from_rgb(255, 139, 130) } }
-fn warning() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(156, 91, 24) } else { egui::Color32::from_rgb(255, 183, 102) } }
-fn success_surface() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(224, 242, 234) } else { egui::Color32::from_rgb(25, 76, 62) } }
-fn success_border() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(119, 177, 148) } else { egui::Color32::from_rgb(48, 150, 111) } }
-fn success_text() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 91, 61) } else { egui::Color32::from_rgb(145, 235, 190) } }
+fn bg() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(10, 15, 28) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(242, 246, 250) } else { egui::Color32::from_rgb(10, 15, 24) } }
+fn panel() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(13, 26, 58) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(255, 255, 255) } else { egui::Color32::from_rgb(17, 25, 38) } }
+fn panel_alt() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 31, 67) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(232, 239, 246) } else { egui::Color32::from_rgb(21, 31, 46) } }
+fn border() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(34, 76, 112) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(202, 214, 226) } else { egui::Color32::from_rgb(39, 53, 72) } }
+fn cyan() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 255, 204) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 126, 150) } else { egui::Color32::from_rgb(43, 210, 224) } }
+fn muted() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(151, 174, 205) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(91, 108, 126) } else { egui::Color32::from_rgb(137, 155, 176) } }
+fn white() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(244, 249, 255) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(27, 39, 52) } else { egui::Color32::from_rgb(232, 240, 248) } }
+fn green() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 255, 170) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
+fn danger() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(255, 90, 180) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(176, 48, 48) } else { egui::Color32::from_rgb(255, 139, 130) } }
+fn warning() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(184, 125, 255) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(156, 91, 24) } else { egui::Color32::from_rgb(255, 183, 102) } }
+fn success_surface() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(10, 57, 54) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(224, 242, 234) } else { egui::Color32::from_rgb(25, 76, 62) } }
+fn success_border() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 190, 160) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(119, 177, 148) } else { egui::Color32::from_rgb(48, 150, 111) } }
+fn success_text() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(133, 255, 220) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 91, 61) } else { egui::Color32::from_rgb(145, 235, 190) } }
 
 fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
@@ -81,6 +82,7 @@ fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
 pub fn configure_style(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
     let light = LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed);
+    let neon = NEON_MODE.load(std::sync::atomic::Ordering::Relaxed);
     style.visuals = if light { egui::Visuals::light() } else { egui::Visuals::dark() };
     style.visuals.panel_fill = bg();
     style.visuals.window_fill = panel();
@@ -94,10 +96,14 @@ pub fn configure_style(ctx: &egui::Context) {
     style.visuals.widgets.noninteractive.fg_stroke.color = muted();
     style.visuals.widgets.inactive.bg_fill = panel_alt();
     style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, border());
-    style.visuals.widgets.hovered.bg_fill = if light { egui::Color32::from_rgb(218, 237, 244) } else { egui::Color32::from_rgb(29, 47, 63) };
-    style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, cyan());
-    style.visuals.widgets.active.bg_fill = if light { egui::Color32::from_rgb(194, 228, 236) } else { egui::Color32::from_rgb(25, 64, 76) };
-    style.visuals.selection.bg_fill = if light { egui::Color32::from_rgb(190, 229, 238) } else { egui::Color32::from_rgb(20, 104, 119) };
+    style.visuals.widgets.hovered.bg_fill = if light { egui::Color32::from_rgb(218, 237, 244) } else if neon { egui::Color32::from_rgb(22, 55, 76) } else { egui::Color32::from_rgb(29, 47, 63) };
+    style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(if neon { 1.5 } else { 1.0 }, cyan());
+    style.visuals.widgets.active.bg_fill = if light { egui::Color32::from_rgb(194, 228, 236) } else if neon { egui::Color32::from_rgb(18, 86, 91) } else { egui::Color32::from_rgb(25, 64, 76) };
+    style.visuals.selection.bg_fill = if light { egui::Color32::from_rgb(190, 229, 238) } else if neon { egui::Color32::from_rgb(13, 102, 91) } else { egui::Color32::from_rgb(20, 104, 119) };
+    if neon {
+        style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(35, 75, 105));
+        style.visuals.window_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(0, 120, 120));
+    }
     style.spacing.item_spacing = egui::vec2(10.0, 10.0);
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
     ctx.set_style(style);
@@ -154,7 +160,7 @@ pub struct WitnApp {
     settings_notice: Option<String>,
     gateway_checked: bool,
     gateway_ip: Option<Ipv4Addr>,
-    light_mode: bool,
+    theme_mode: u8,
     nmap_busy: bool,
     nmap_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
     nmap_notice: Option<String>,
@@ -660,8 +666,25 @@ impl WitnApp {
 
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
+        LIGHT_MODE.store(self.theme_mode == 1, std::sync::atomic::Ordering::Relaxed);
+        NEON_MODE.store(self.theme_mode == 2, std::sync::atomic::Ordering::Relaxed);
         configure_style(ctx);
+        if self.theme_mode == 2 {
+            let painter = ctx.layer_painter(egui::LayerId::background());
+            let screen = ctx.screen_rect();
+            let grid = egui::Color32::from_rgba_unmultiplied(0, 255, 204, 11);
+            let spacing = 32.0;
+            let mut x = screen.left();
+            while x <= screen.right() {
+                painter.line_segment([egui::pos2(x, screen.top()), egui::pos2(x, screen.bottom())], egui::Stroke::new(0.5, grid));
+                x += spacing;
+            }
+            let mut y = screen.top();
+            while y <= screen.bottom() {
+                painter.line_segment([egui::pos2(screen.left(), y), egui::pos2(screen.right(), y)], egui::Stroke::new(0.5, grid));
+                y += spacing;
+            }
+        }
         self.poll_scan(ctx);
         self.poll_nmap(ctx);
         self.poll_snmp(ctx);
@@ -682,9 +705,15 @@ impl eframe::App for WitnApp {
                 });
                 ui.add_space(18.0);
                 ui.separator();
-                if ui.button(if self.light_mode { "Use dark theme" } else { "Use light theme" }).clicked() {
-                    self.light_mode = !self.light_mode;
-                    LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
+                let theme_label = match self.theme_mode {
+                    1 => "Theme: Light",
+                    2 => "Theme: Neon Cyber",
+                    _ => "Theme: Dark",
+                };
+                if ui.button(theme_label).clicked() {
+                    self.theme_mode = (self.theme_mode + 1) % 3;
+                    LIGHT_MODE.store(self.theme_mode == 1, std::sync::atomic::Ordering::Relaxed);
+                    NEON_MODE.store(self.theme_mode == 2, std::sync::atomic::Ordering::Relaxed);
                     configure_style(ctx);
                 }
                 ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(muted()));
@@ -696,7 +725,7 @@ impl eframe::App for WitnApp {
         });
 
         egui::SidePanel::left("sidebar").exact_width(205.0).resizable(false)
-            .frame(egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { panel() } else { egui::Color32::from_rgb(12, 19, 29) })
+            .frame(egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { panel() } else if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(7, 13, 30) } else { egui::Color32::from_rgb(12, 19, 29) })
                 .inner_margin(egui::Margin::same(18)))
             .show(ctx, |ui| {
                 ui.add_space(10.0);
