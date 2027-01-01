@@ -9,6 +9,20 @@ use std::{
 use tokio::{net::TcpStream, task::JoinSet, time::timeout};
 
 pub const DEFAULT_TCP_PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
+
+/// Named, conservative TCP port profiles. These perform connection checks only;
+/// they do not authenticate to or modify the target services.
+pub fn tcp_ports_for_profile(profile: &str) -> Option<Vec<u16>> {
+    let ports: &[u16] = match profile {
+        "Common" => DEFAULT_TCP_PORTS,
+        "Windows / SMB" => &[135, 139, 445, 3389, 5985, 5986],
+        "Network infrastructure" => &[22, 80, 443, 830, 8080, 8443],
+        "Web services" => &[80, 443, 8000, 8080, 8443, 8888],
+        "Custom" => return None,
+        _ => return None,
+    };
+    Some(ports.to_vec())
+}
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
 const NETBIOS_LOOKUP_TIMEOUT: Duration = Duration::from_millis(1_800);
 
@@ -385,6 +399,16 @@ impl DiscoveryProvider for TcpConnectProvider {
 #[cfg(test)]
 mod tests {
     use super::{parse_network, parse_tcp_ports, DEFAULT_TCP_PORTS};
+
+    #[test]
+    fn named_tcp_profiles_return_expected_port_sets() {
+        assert_eq!(super::tcp_ports_for_profile("Common").unwrap(), DEFAULT_TCP_PORTS);
+        assert_eq!(super::tcp_ports_for_profile("Windows / SMB").unwrap(), vec![135, 139, 445, 3389, 5985, 5986]);
+        assert_eq!(super::tcp_ports_for_profile("Network infrastructure").unwrap(), vec![22, 80, 443, 830, 8080, 8443]);
+        assert_eq!(super::tcp_ports_for_profile("Web services").unwrap(), vec![80, 443, 8000, 8080, 8443, 8888]);
+        assert!(super::tcp_ports_for_profile("Custom").is_none());
+        assert!(super::tcp_ports_for_profile("Unknown").is_none());
+    }
 
     #[test]
     fn empty_tcp_port_list_uses_common_preset() {
