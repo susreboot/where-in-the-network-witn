@@ -351,6 +351,7 @@ impl WitnApp {
                 device.manufacturer.as_deref().unwrap_or(""),
                 device.os_fingerprint.as_deref().unwrap_or(""),
                 device.services.join(" "),
+                device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(" "),
                 device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(" ")
             ).to_lowercase();
             let query_matches = query.is_empty() || searchable.contains(&query);
@@ -647,6 +648,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
         ui.label(egui::RichText::new("EVIDENCE").size(9.0).strong().color(muted()));
         evidence_legend_item(ui, green(), false, "TCP port responded");
         evidence_legend_item(ui, warning(), false, "ICMP echo replied");
+        evidence_legend_item(ui, egui::Color32::from_rgb(170, 120, 230), false, "DNS / NTP UDP response");
         evidence_legend_item(ui, cyan(), false, "MAC in neighbor cache");
         evidence_legend_item(ui, muted(), false, "IP observed only");
         evidence_legend_item(ui, warning(), true, "Default gateway from routing table");
@@ -727,7 +729,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             painter.rect_filled(node, egui::CornerRadius::same(8), panel_alt());
             painter.rect_stroke(node, egui::CornerRadius::same(8),
                 egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
-            let evidence_color = if !device.open_ports.is_empty() { green() } else if device.mac_address.is_some() { cyan() } else { muted() };
+            let evidence_color = if !device.open_ports.is_empty() { green() } else if device.icmp_response_ms.is_some() { warning() } else if !device.udp_responsive_ports.is_empty() { egui::Color32::from_rgb(170, 120, 230) } else if device.mac_address.is_some() { cyan() } else { muted() };
             painter.rect_filled(
                 egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
                 egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, evidence_color);
