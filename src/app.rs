@@ -221,6 +221,59 @@ impl eframe::App for WitnApp {
                     ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
                 });
+                // Live subnet preview: parse independently so oversized ranges can
+                // still be explained before the scanner enforces its safety limit.
+                let subnet_text = self.network.trim();
+                if !subnet_text.is_empty() {
+                    let cidr_text = if subnet_text.contains('/') {
+                        subnet_text.to_string()
+                    } else {
+                        format!("{subnet_text}/32")
+                    };
+                    match cidr_text.parse::<ipnet::Ipv4Net>() {
+                        Ok(net) => {
+                            let prefix = net.prefix_len();
+                            let total_addresses = 1u64 << (32 - prefix);
+                            let host_addresses = if prefix >= 31 {
+                                total_addresses
+                            } else {
+                                total_addresses - 2
+                            };
+                            let within_limit = prefix >= 20;
+                            ui.add_space(10.0);
+                            egui::Frame::new()
+                                .fill(PANEL_ALT)
+                                .stroke(egui::Stroke::new(1.0, BORDER))
+                                .corner_radius(egui::CornerRadius::same(8))
+                                .inner_margin(10.0)
+                                .show(ui, |ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.label(egui::RichText::new("SUBNET PREVIEW")
+                                            .size(9.0).strong().color(CYAN));
+                                        ui.separator();
+                                        ui.label(egui::RichText::new(format!("Network: {}", net.network()))
+                                            .size(10.0).monospace().color(WHITE));
+                                        ui.label(egui::RichText::new(format!("Broadcast: {}", net.broadcast()))
+                                            .size(10.0).monospace().color(WHITE));
+                                        ui.label(egui::RichText::new(format!("Host addresses: {host_addresses}"))
+                                            .size(10.0).color(WHITE));
+                                        ui.label(egui::RichText::new(format!("Total IPs: {total_addresses}"))
+                                            .size(10.0).color(WHITE));
+                                    });
+                                    if !within_limit {
+                                        ui.add_space(4.0);
+                                        ui.label(egui::RichText::new("This range exceeds WITN's current 4,096-address scan limit.")
+                                            .size(10.0).color(egui::Color32::from_rgb(255, 183, 102)));
+                                    }
+                                });
+                        }
+                        Err(_) => {
+                            ui.add_space(5.0);
+                            ui.label(egui::RichText::new("Enter a valid IPv4 address or CIDR range to preview its subnet.")
+                                .size(10.0).color(MUTED));
+                        }
+                    }
+                }
                 if let Some(message) = &self.error {
                     ui.add_space(7.0);
                     ui.label(egui::RichText::new(message).size(11.0).color(egui::Color32::from_rgb(255, 139, 130)));
