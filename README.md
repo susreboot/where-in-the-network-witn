@@ -129,7 +129,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Add a selectable Neon Cyber theme alongside Dark and Light, with deep navy surfaces, cyan primary accents, and a subtle grid backdrop.
 - [x] Remove duplicate workspace navigation and redundant Settings entry points.
 - [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
-- [ ] Consistent device classification, status labels, and error messages.
+- [x] Add conservative evidence-based device classifications, explicit observation-status labels, and actionable scan-error guidance.
 - [ ] Review spacing, typography, keyboard navigation, and resizing across workspaces.
 - [ ] Improve topology readability and distinguish observed facts from inferred grouping.
 - [ ] Add history retention and deletion controls.
@@ -156,6 +156,12 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [ ] Windows installer, application branding, and signed release workflow.
 
 **Development rule:** finish and verify the simple core workflows before expanding into complex integrations or monitoring. Discovery remains read-only and limited to networks the operator is authorized to assess.
+
+## Device classification and observation status
+
+The inventory and device detail view provide a conservative device classification based only on observations already collected. Examples include network-infrastructure vendors identified from MAC manufacturer data, operating-system fingerprints, printer-related service ports, and Windows/SMB-related ports. Heuristic labels such as **Printer candidate** and **Windows / SMB candidate** are explicitly candidates, not verified device identities. Devices without sufficient evidence remain **Unclassified**.
+
+Observation status distinguishes a TCP connection response from a local neighbor-cache observation or an IP-only observation. These labels describe what WITN observed; they are not health checks and do not imply that an endpoint is offline when no TCP port responds. Scan errors now appear in a consistent issue panel with a short next-step suggestion.
 
 ## UI polish notes
 
