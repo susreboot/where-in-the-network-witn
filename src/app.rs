@@ -124,6 +124,19 @@ fn device_observation_status(device: &Device) -> &'static str {
     }
 }
 
+fn scan_error_guidance(message: &str) -> &'static str {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("limit") || lower.contains("4,096") || lower.contains("16,384") {
+        "Reduce the number of target addresses or split the work into smaller authorized ranges."
+    } else if lower.contains("port") || lower.contains("cidr") || lower.contains("ipv4") || lower.contains("range") {
+        "Review the target addresses, CIDR notation, and TCP port values, then try again."
+    } else if lower.contains("could not start scanner") {
+        "The scan engine could not initialize. Restart WITN and check the local Rust runtime environment."
+    } else {
+        "Check the target range, workstation routing, firewall rules, and network permissions. A failed probe does not prove a device is offline."
+    }
+}
+
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static NEON_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1235,8 +1248,15 @@ impl eframe::App for WitnApp {
                     }
                 }
                 if let Some(message) = &self.error {
-                    ui.add_space(7.0);
-                    ui.label(egui::RichText::new(message).size(11.0).color(danger()));
+                    ui.add_space(9.0);
+                    egui::Frame::new().fill(panel_alt())
+                        .stroke(egui::Stroke::new(1.0, danger()))
+                        .corner_radius(egui::CornerRadius::same(8))
+                        .inner_margin(10.0).show(ui, |ui| {
+                            ui.label(egui::RichText::new("SCAN ISSUE").size(9.0).strong().color(danger()));
+                            ui.label(egui::RichText::new(message).size(11.0).color(white()));
+                            ui.label(egui::RichText::new(scan_error_guidance(message)).size(10.0).color(muted()));
+                        });
                 }
                 if self.scanning {
                     ui.add_space(12.0);
@@ -1810,4 +1830,51 @@ impl eframe::App for WitnApp {
             }
         }
     }
+ 
+#[cfg(test)]
+mod polish_tests {
+    use super::{device_observation_status, device_type_label};
+    use crate::discovery::Device;
+    use std::net::Ipv4Addr;
+
+    fn device() -> Device {
+        Device {
+            ip: Ipv4Addr::new(192, 0, 2, 10),
+            hostname: None,
+            hostname_source: None,
+            mac_address: None,
+            manufacturer: None,
+            open_ports: Vec::new(),
+            response_ms: None,
+            os_fingerprint: None,
+            os_accuracy: None,
+            services: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn classifies_windows_from_os_observation() {
+        let mut item = device();
+        item.os_fingerprint = Some("Microsoft Windows 11".into());
+        assert_eq!(device_type_label(&item), "Windows system");
+    }
+
+    #[test]
+    fn classifies_printer_as_candidate_from_printing_ports() {
+        let mut item = device();
+        item.open_ports = vec![9100];
+        assert_eq!(device_type_label(&item), "Printer candidate");
+    }
+
+    #[test]
+    fn status_distinguishes_tcp_from_neighbor_cache_observations() {
+        let mut item = device();
+        assert_eq!(device_observation_status(&item), "IP address observed");
+        item.mac_address = Some("00:11:22:33:44:55".into());
+        assert_eq!(device_observation_status(&item), "Neighbor-cache observation");
+        item.open_ports = vec![443];
+        assert_eq!(device_observation_status(&item), "TCP response observed");
+    }
+}
+
 }
