@@ -18,7 +18,7 @@ The first milestone includes:
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
-- A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independent of SNMP availability.
+- A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
 - A dark graphite interface with cyan accents.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
@@ -32,7 +32,7 @@ The first milestone includes:
 
 ## Important discovery limitation
 
-The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these group connectors are organizational relationships, not verified physical or Layer-2 links. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
+The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
