@@ -177,7 +177,25 @@ impl WitnApp {
                     self.checked += checked;
                     self.total = total;
                 }
-                ScanEvent::DeviceFound(device) => self.devices.push(device),
+                ScanEvent::DeviceFound(device) => {
+                    if let Some(existing) = self.devices.iter_mut().find(|item| item.ip == device.ip) {
+                        if device.hostname.is_some() {
+                            existing.hostname = device.hostname;
+                            existing.hostname_source = device.hostname_source;
+                        }
+                        if device.mac_address.is_some() {
+                            existing.mac_address = device.mac_address;
+                            existing.manufacturer = device.manufacturer;
+                        }
+                        for port in device.open_ports {
+                            if !existing.open_ports.contains(&port) { existing.open_ports.push(port); }
+                        }
+                        existing.open_ports.sort_unstable();
+                        if device.response_ms.is_some() { existing.response_ms = device.response_ms; }
+                    } else {
+                        self.devices.push(device);
+                    }
+                },
                 ScanEvent::DeviceUpdated(update) => {
                     if let Some(device) = self.devices.iter_mut().find(|device| device.ip == update.ip) {
                         if update.mac_address.is_some() {
