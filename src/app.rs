@@ -421,7 +421,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
                     let label = port.to_string();
                     let pill_width = 30.0_f32.max(label.len() as f32 * 7.0 + 12.0);
                     let pill = egui::Rect::from_min_size(egui::pos2(port_x, port_y), egui::vec2(pill_width, 18.0));
-                    painter.rect_filled(pill, egui::CornerRadius::same(5), egui::Color32::from_rgb(25, 76, 62));
+                    painter.rect_filled(pill, egui::CornerRadius::same(5), success_surface());
                     painter.rect_stroke(pill, egui::CornerRadius::same(5),
                         egui::Stroke::new(1.0, success_border()), egui::StrokeKind::Inside);
                     painter.text(pill.center(), egui::Align2::CENTER_CENTER, label,
