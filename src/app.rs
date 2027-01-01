@@ -325,14 +325,14 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
 
     let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, total_height), egui::Sense::hover());
     let painter = ui.painter_at(canvas);
-    painter.rect_filled(canvas, egui::CornerRadius::same(12), egui::Color32::from_rgb(9, 15, 24));
+    painter.rect_filled(canvas, egui::CornerRadius::same(12), bg());
 
     for (label, members, top, group_height) in layouts {
         let group_rect = egui::Rect::from_min_size(
             egui::pos2(canvas.left() + 8.0, canvas.top() + top),
             egui::vec2(width - 16.0, group_height - 6.0),
         );
-        painter.rect_filled(group_rect, egui::CornerRadius::same(10), egui::Color32::from_rgb(16, 27, 39));
+        painter.rect_filled(group_rect, egui::CornerRadius::same(10), panel());
         painter.rect_stroke(group_rect, egui::CornerRadius::same(10),
             egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
 
@@ -406,7 +406,7 @@ fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
     let width = ui.available_width().max(640.0);
     let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, 330.0), egui::Sense::hover());
     let painter = ui.painter_at(canvas);
-    painter.rect_filled(canvas, egui::CornerRadius::same(10), egui::Color32::from_rgb(9, 16, 26));
+    painter.rect_filled(canvas, egui::CornerRadius::same(10), bg());
 
     let center = canvas.center();
     let root_rect = egui::Rect::from_center_size(center, egui::vec2(210.0, 66.0));
@@ -494,7 +494,7 @@ impl eframe::App for WitnApp {
                 });
                 ui.add_space(18.0);
                 ui.separator();
-                if ui.button(if self.light_mode { "Light mode" } else { "Dark mode" }).clicked() {
+                if ui.button(if self.light_mode { "Use dark theme" } else { "Use light theme" }).clicked() {
                     self.light_mode = !self.light_mode;
                     LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
                     configure_style(ctx);
@@ -575,13 +575,14 @@ impl eframe::App for WitnApp {
                     .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
                         egui::ScrollArea::horizontal().max_height(260.0).show(ui, |ui| {
                             egui::Grid::new("noc_device_inventory").striped(true).spacing([16.0, 8.0]).show(ui, |ui| {
-                                for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "OPEN PORTS"] {
+                                for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OPEN PORTS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
                                 for device in &self.devices {
                                     ui.label(device.ip.to_string());
                                     ui.label(device.hostname.as_deref().unwrap_or("Unknown"));
+                                    ui.label(device.hostname_source.as_deref().unwrap_or("—"));
                                     ui.label(device.mac_address.as_deref().unwrap_or("Unavailable"));
                                     ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
                                     ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else {
