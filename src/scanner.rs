@@ -243,6 +243,7 @@ impl DiscoveryProvider for TcpConnectProvider {
             }
             let _ = sender.send(ScanEvent::Finished);
         });
+        });
     }
 }
 
