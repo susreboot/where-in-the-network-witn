@@ -580,7 +580,10 @@ mod tests {
             icmp_response_ms: None,
             udp_responsive_ports: Vec::new(),
             os_fingerprint: None,
+            os_fingerprint_source: None,
             os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
             services: Vec::new(),
         }
     }
