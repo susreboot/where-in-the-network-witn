@@ -715,7 +715,7 @@ impl eframe::App for WitnApp {
                     self.help_open = false;
                 }
                 ui.add_space(10.0);
-                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open { cyan() } else { white() })).clicked() {
+                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open && !self.help_open { cyan() } else { white() })).clicked() {
                     self.noc_open = false;
                     self.history_open = false;
                     self.help_open = false;
