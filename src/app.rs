@@ -669,22 +669,6 @@ impl eframe::App for WitnApp {
         LIGHT_MODE.store(self.theme_mode == 1, std::sync::atomic::Ordering::Relaxed);
         NEON_MODE.store(self.theme_mode == 2, std::sync::atomic::Ordering::Relaxed);
         configure_style(ctx);
-        if self.theme_mode == 2 {
-            let painter = ctx.layer_painter(egui::LayerId::background());
-            let screen = ctx.screen_rect();
-            let grid = egui::Color32::from_rgba_unmultiplied(0, 255, 204, 11);
-            let spacing = 32.0;
-            let mut x = screen.left();
-            while x <= screen.right() {
-                painter.line_segment([egui::pos2(x, screen.top()), egui::pos2(x, screen.bottom())], egui::Stroke::new(0.5, grid));
-                x += spacing;
-            }
-            let mut y = screen.top();
-            while y <= screen.bottom() {
-                painter.line_segment([egui::pos2(screen.left(), y), egui::pos2(screen.right(), y)], egui::Stroke::new(0.5, grid));
-                y += spacing;
-            }
-        }
         self.poll_scan(ctx);
         self.poll_nmap(ctx);
         self.poll_snmp(ctx);
@@ -777,6 +761,22 @@ impl eframe::App for WitnApp {
 
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
             .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
+            if self.theme_mode == 2 {
+                let painter = ui.painter();
+                let clip = ui.clip_rect();
+                let grid = egui::Color32::from_rgba_unmultiplied(0, 255, 204, 11);
+                let spacing = 32.0;
+                let mut x = clip.left();
+                while x <= clip.right() {
+                    painter.line_segment([egui::pos2(x, clip.top()), egui::pos2(x, clip.bottom())], egui::Stroke::new(0.5, grid));
+                    x += spacing;
+                }
+                let mut y = clip.top();
+                while y <= clip.bottom() {
+                    painter.line_segment([egui::pos2(clip.left(), y), egui::pos2(clip.right(), y)], egui::Stroke::new(0.5, grid));
+                    y += spacing;
+                }
+            }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             if self.help_open {
                 ui.label(egui::RichText::new("Help / About").size(25.0).strong().color(white()));
