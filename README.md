@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.1.0 preview.
+Early development — v0.1.1 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
