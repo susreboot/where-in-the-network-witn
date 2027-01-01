@@ -83,6 +83,9 @@ fn manufacturer_for_mac(mac: &str) -> Option<String> {
 }
 
 
+const MAX_ADDRESSES_PER_RANGE: usize = 4_096;
+const MAX_ADDRESSES_PER_SCAN: usize = 16_384;
+
 pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
     let trimmed = input.trim();
     let network = if trimmed.contains('/') {
@@ -93,13 +96,50 @@ pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
             .map_err(|_| "Enter a valid IPv4 address or CIDR network.".to_string())?
     };
 
-    if network.prefix_len() < 20 {
-        return Err("For this initial release, scans are limited to /20 or smaller networks (up to 4,096 addresses).".into());
+    let addresses = if network.prefix_len() == 32 { 1 } else { network.hosts().count() };
+    if addresses > MAX_ADDRESSES_PER_RANGE {
+        return Err("Each range is limited to 4,096 scan targets. Use a narrower CIDR range.".into());
     }
     Ok(network)
 }
 
-pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
+/// Accept one target per line, comma, or semicolon. Duplicate and overlapping
+/// ranges are collapsed later when the target IP set is built.
+pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
+    let entries: Vec<&str> = input
+        .split(|ch: char| ch == '\\n' || ch == ',' || ch == ';')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .collect();
+
+    if entries.is_empty() {
+        return Err("Enter at least one IPv4 address or CIDR range.".into());
+    }
+
+    let mut networks = Vec::new();
+    for entry in entries {
+        let network = parse_network(entry)
+            .map_err(|error| format!("{entry}: {error}"))?;
+        if !networks.contains(&network) {
+            networks.push(network);
+        }
+    }
+    Ok(networks)
+}
+
+pub fn target_count(networks: &[Ipv4Net]) -> usize {
+    let mut targets = std::collections::BTreeSet::new();
+    for network in networks {
+        if network.prefix_len() == 32 {
+            targets.insert(network.network());
+        } else {
+            targets.extend(network.hosts());
+        }
+    }
+    targets.len()
+}
+
+pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
     std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -114,12 +154,22 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
         };
 
         runtime.block_on(async move {
-            let hosts: Vec<Ipv4Addr> = if network.prefix_len() == 32 {
-                vec![network.network()]
-            } else {
-                network.hosts().collect()
-            };
+            let mut unique_hosts = std::collections::BTreeSet::new();
+            for network in &networks {
+                if network.prefix_len() == 32 {
+                    unique_hosts.insert(network.network());
+                } else {
+                    unique_hosts.extend(network.hosts());
+                }
+            }
+            let hosts: Vec<Ipv4Addr> = unique_hosts.into_iter().collect();
             let total = hosts.len();
+            if total > MAX_ADDRESSES_PER_SCAN {
+                let _ = sender.send(ScanEvent::Failed(format!(
+                    "This scan contains {total} unique addresses. The current total scan limit is {MAX_ADDRESSES_PER_SCAN}."
+                )));
+                return;
+            }
             let mut tasks = JoinSet::new();
             let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(128));
 
@@ -169,7 +219,7 @@ pub fn start_scan(network: Ipv4Net, sender: Sender<ScanEvent>) {
             // The UI already received DeviceFound events, so emit updates for
             // matching IPs after the neighbor table has been read.
             for (ip, mac) in neighbors {
-                if !network.contains(&ip) {
+                if !networks.iter().any(|network| network.contains(&ip)) {
                     continue;
                 }
                 let _ = sender.send(ScanEvent::DeviceUpdated(Device {
@@ -206,6 +256,27 @@ mod tests {
     #[test]
     fn rejects_ranges_larger_than_initial_limit() {
         assert!(parse_network("10.0.0.0/16").is_err());
+    }
+
+    #[test]
+    fn accepts_multiple_ranges_separated_by_lines_and_commas() {
+        let networks = super::parse_networks("192.168.1.0/24\\n192.168.2.0/24,192.168.1.0/24")
+            .expect("valid target list");
+        assert_eq!(networks.len(), 2);
+        assert_eq!(super::target_count(&networks), 508);
+    }
+
+    #[test]
+    fn rejects_empty_target_list() {
+        assert!(super::parse_networks("  \\n ; , ").is_err());
+    }
+
+    #[test]
+    fn rejects_aggregate_scans_over_limit() {
+        let networks = super::parse_networks(
+            "10.0.0.0/20\\n10.0.16.0/20\\n10.0.32.0/20\\n10.0.48.0/20\\n10.0.64.0/20"
+        ).expect("individual ranges valid");
+        assert!(super::target_count(&networks) > super::MAX_ADDRESSES_PER_SCAN);
     }
 
     #[test]
