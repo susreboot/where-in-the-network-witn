@@ -61,6 +61,47 @@ pub fn list_scans() -> Result<Vec<HistoryEntry>, String> {
     rows.collect::<Result<Vec<_>, _>>().map_err(|e| format!("Could not read scan history row: {e}"))
 }
 
+
+#[derive(Clone, Debug, Default)]
+pub struct ScanComparison {
+    pub added: Vec<Device>,
+    pub removed: Vec<Device>,
+    pub changed: Vec<DeviceChange>,
+}
+
+#[derive(Clone, Debug)]
+pub struct DeviceChange {
+    pub ip: std::net::Ipv4Addr,
+    pub details: Vec<String>,
+}
+
+pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
+    use std::collections::BTreeMap;
+    let old: BTreeMap<_, _> = older.iter().map(|device| (device.ip, device)).collect();
+    let new: BTreeMap<_, _> = newer.iter().map(|device| (device.ip, device)).collect();
+    let mut comparison = ScanComparison::default();
+
+    for (ip, device) in &new {
+        match old.get(ip) {
+            None => comparison.added.push((*device).clone()),
+            Some(previous) => {
+                let mut details = Vec::new();
+                if previous.hostname != device.hostname { details.push("Hostname changed".to_string()); }
+                if previous.mac_address != device.mac_address { details.push("MAC address changed".to_string()); }
+                if previous.manufacturer != device.manufacturer { details.push("Manufacturer changed".to_string()); }
+                if previous.open_ports != device.open_ports { details.push("Open TCP ports changed".to_string()); }
+                if previous.os_fingerprint != device.os_fingerprint { details.push("OS fingerprint changed".to_string()); }
+                if previous.services != device.services { details.push("Detected services changed".to_string()); }
+                if !details.is_empty() { comparison.changed.push(DeviceChange { ip: *ip, details }); }
+            }
+        }
+    }
+    for (ip, device) in &old {
+        if !new.contains_key(ip) { comparison.removed.push((*device).clone()); }
+    }
+    comparison
+}
+
 pub fn load_devices(id: i64) -> Result<Vec<Device>, String> {
     let connection = connect()?;
     let json: String = connection.query_row("SELECT devices_json FROM scans WHERE id = ?1", [id], |row| row.get(0))
