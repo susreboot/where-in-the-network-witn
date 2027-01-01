@@ -197,10 +197,13 @@ fn parse_netbios_name(output: &str) -> Option<String> {
 /// query only when no PTR record exists. This is best-effort and may be
 /// unavailable when NetBIOS over TCP/IP is disabled or filtered.
 async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::sync::Semaphore>) -> (Option<String>, Option<String>) {
-    let reverse = tokio::task::spawn_blocking(move || {
-        dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
-            .filter(|name| !name.trim().is_empty())
-    }).await.ok().flatten();
+    let reverse = timeout(
+        Duration::from_secs(2),
+        tokio::task::spawn_blocking(move || {
+            dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
+                .filter(|name| !name.trim().is_empty())
+        })
+    ).await.ok().and_then(Result::ok).flatten();
     if let Some(name) = reverse.as_deref().and_then(normalize_hostname) {
         return (Some(name), Some("Reverse DNS (PTR)".to_string()));
     }
@@ -334,8 +337,10 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
         (None, None)
     };
 
-    device.device_type = kind.map(str::to_string);
-    device.device_type_source = source.map(str::to_string);
+    if device.device_type_source.as_deref() != Some("Nmap OS class") {
+        device.device_type = kind.map(str::to_string);
+        device.device_type_source = source.map(str::to_string);
+    }
 }
 
 
@@ -603,6 +608,7 @@ impl DiscoveryProvider for TcpConnectProvider {
 #[cfg(test)]
 mod tests {
     use super::{parse_network, parse_tcp_ports, DEFAULT_TCP_PORTS};
+    use std::net::Ipv4Addr;
 
     #[test]
     fn named_tcp_profiles_return_expected_port_sets() {
