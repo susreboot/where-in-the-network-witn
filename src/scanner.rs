@@ -84,6 +84,7 @@ fn manufacturer_for_mac(mac: &str) -> Option<String> {
 
 
 const MAX_ADDRESSES_PER_RANGE: usize = 4_096;
+const MAX_RANGES_PER_SCAN: usize = 64;
 const MAX_ADDRESSES_PER_SCAN: usize = 16_384;
 
 pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
@@ -114,6 +115,9 @@ pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
 
     if entries.is_empty() {
         return Err("Enter at least one IPv4 address or CIDR range.".into());
+    }
+    if entries.len() > MAX_RANGES_PER_SCAN {
+        return Err(format!("A scan can contain at most {MAX_RANGES_PER_SCAN} target ranges."));
     }
 
     let mut networks = Vec::new();
