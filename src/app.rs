@@ -687,7 +687,6 @@ impl eframe::App for WitnApp {
                     LIGHT_MODE.store(self.light_mode, std::sync::atomic::Ordering::Relaxed);
                     configure_style(ctx);
                 }
-                if ui.button("Settings").clicked() { self.settings_open = !self.settings_open; }
                 ui.label(egui::RichText::new("NETWORK DISCOVERY").size(11.0).strong().color(muted()));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(egui::RichText::new("LOCAL SCAN ENGINE").size(10.0).strong().color(green()));
@@ -711,12 +710,6 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 if ui.selectable_label(self.noc_open, egui::RichText::new("NOC").size(13.0).strong().color(if self.noc_open { cyan() } else { white() })).clicked() {
                     self.noc_open = true;
-                    self.history_open = false;
-                    self.help_open = false;
-                }
-                ui.add_space(10.0);
-                if ui.selectable_label(!self.noc_open && !self.history_open && !self.help_open, egui::RichText::new("Device discovery").size(13.0).color(if !self.noc_open && !self.history_open && !self.help_open { cyan() } else { white() })).clicked() {
-                    self.noc_open = false;
                     self.history_open = false;
                     self.help_open = false;
                 }
@@ -1187,13 +1180,19 @@ impl eframe::App for WitnApp {
                     if self.devices.is_empty() {
                         ui.add_space(18.0);
                         ui.vertical_centered(|ui| {
-                            ui.label(egui::RichText::new(if self.scanning { "Looking for devices..." } else if self.completed { "No devices responded on the checked TCP ports." } else { "Your discovered devices will appear here." })
+                            ui.label(egui::RichText::new(if self.scanning { "Looking for devices..." } else if self.completed { "No devices were discovered. Check the target ranges, routing, firewall rules, and selected ports." } else { "Your discovered devices will appear here." })
                                 .size(12.0).color(muted()));
                         });
                     } else if visible_devices.is_empty() {
                         ui.add_space(18.0);
                         ui.vertical_centered(|ui| {
                             ui.label(egui::RichText::new("No devices match the current search and filters.").size(12.0).color(muted()));
+                            if ui.button("Clear search and filters").clicked() {
+                                self.inventory_search.clear();
+                                self.inventory_port_filter.clear();
+                                self.inventory_host_filter = "All devices".into();
+                                self.inventory_sort = "IP address".into();
+                            }
                         });
                     }
                 });
