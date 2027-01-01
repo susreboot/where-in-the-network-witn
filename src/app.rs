@@ -1088,12 +1088,30 @@ impl eframe::App for WitnApp {
                     ui.horizontal(|ui| {
                         ui.label(egui::RichText::new("DEVICE DETAILS").size(11.0).strong().color(cyan()));
                         ui.label(egui::RichText::new(device.ip.to_string()).monospace().strong().color(white()));
+                        if ui.small_button("Copy IP").clicked() {
+                            ui.ctx().copy_text(device.ip.to_string());
+                        }
+                        if ui.small_button("Copy all details").clicked() {
+                            let details = format!(
+                                "IP address: {}\\nHostname: {}\\nHostname source: {}\\nMAC address: {}\\nManufacturer: {}\\nOperating system: {}\\nOpen TCP ports: {}\\nDetected services: {}\\nProbe duration: {}",
+                                device.ip,
+                                device.hostname.as_deref().unwrap_or("Not resolved"),
+                                device.hostname_source.as_deref().unwrap_or("Unavailable"),
+                                device.mac_address.as_deref().unwrap_or("Unavailable"),
+                                device.manufacturer.as_deref().unwrap_or("Unknown"),
+                                device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()),
+                                if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
+                                if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") },
+                                device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())
+                            );
+                            ui.ctx().copy_text(details);
+                        }
                         if ui.small_button("Close").clicked() {
                             self.selected = None;
                         }
                     });
                     ui.add_space(8.0);
-                    egui::Grid::new("selected_device_details").num_columns(2).striped(true).spacing([18.0, 8.0]).show(ui, |ui| {
+                    egui::Grid::new("selected_device_details").num_columns(3).striped(true).spacing([18.0, 8.0]).show(ui, |ui| {
                         let rows = [
                             ("Hostname", device.hostname.clone().unwrap_or_else(|| "Not resolved".into())),
                             ("Hostname source", device.hostname_source.clone().unwrap_or_else(|| "Unavailable".into())),
@@ -1104,10 +1122,14 @@ impl eframe::App for WitnApp {
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
                             ("Probe duration", device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())),
                         ];
-                        for (label, value) in rows {
+                        for (index, (label, value)) in rows.into_iter().enumerate() {
                             ui.label(egui::RichText::new(label).size(10.5).color(muted()));
-                            ui.label(egui::RichText::new(value).size(11.0).color(white()));
+                            ui.label(egui::RichText::new(&value).size(11.0).color(white()));
+                            if ui.small_button("Copy").clicked() {
+                                ui.ctx().copy_text(value);
+                            }
                             ui.end_row();
+                            let _ = index;
                         }
                     });
                     ui.add_space(6.0);
