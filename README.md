@@ -127,7 +127,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [ ] Richer operational NOC with device health and availability.
 - [ ] Verified topology, VLAN/subnet context, and infrastructure status.
 - [ ] Scheduled scans, change alerts, and summary reporting.
-- [ ] CSV first, followed by PDF/Excel reporting where useful.
+- [ ] Add PDF/Excel reporting after the CSV export workflow is established.
 - [ ] Windows installer, application branding, and signed release workflow.
 
 **Development rule:** finish and verify the simple core workflows before expanding into complex integrations or monitoring. Discovery remains read-only and limited to networks the operator is authorized to assess.
