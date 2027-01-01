@@ -14,7 +14,8 @@ The first milestone includes:
 - TCP port probing separated from target enumeration and host enrichment, making scan methods independently testable and replaceable.
 - IPv4 address and CIDR input, including multiple subnet targets in one scan.
 - Deduplicated target handling for overlapping or repeated ranges, with a 16,384-address aggregate scan ceiling.
-- TCP connection checks against common ports.
+- TCP connection checks against a common-port preset or up to 128 user-selected TCP ports.
+- Independent local ARP/neighbor-cache observations before and after active TCP checks, so a cached local host can appear even when none of the selected TCP ports accepts a connection.
 - Optional Nmap enrichment through structured XML parsing, including hostnames, MACs, open ports, service/version details, and OS fingerprint guesses.
 - Multi-source hostname resolution: reverse DNS (PTR) first, followed by a bounded Windows NetBIOS name-table fallback when PTR lookup is unavailable. The UI identifies the source of each resolved name.
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
@@ -35,7 +36,7 @@ The first milestone includes:
 
 ## Discovery architecture
 
-The desktop UI submits target ranges to the discovery engine through a provider-neutral request and event contract. The initial provider is the native Rust TCP-connect scanner. The scanner keeps target enumeration, TCP port checks, and local neighbor-cache enrichment as separate responsibilities. Discovered devices use a shared model so future providers can contribute observations without requiring the NOC and inventory views to understand provider-specific output formats.
+The desktop UI submits target ranges to the discovery engine through a provider-neutral request and event contract. The initial provider is the native Rust TCP-connect scanner. The scanner keeps target enumeration, configurable TCP port checks, and local neighbor-cache observations as separate responsibilities. The scan UI accepts comma- or whitespace-separated TCP ports; blank input selects ports 22, 53, 80, 135, 139, 443, 445, and 3389. Custom selections are deduplicated, validated (1–65535), and limited to 128 ports. Local ARP/neighbor-cache entries are collected independently before and after TCP probing and merged into the same inventory records. Cache entries can be stale and are not proof that a device is currently reachable. Discovered devices use a shared model so future providers can contribute observations without requiring the NOC and inventory views to understand provider-specific output formats.
 
 The provider interface is intentionally small in this first refactoring. WITN currently runs one native provider per scan; combining multiple native providers will require an explicit event aggregator so progress and completion are reported correctly. Nmap enrichment is implemented as a separate, optional workflow that imports structured XML results into the shared device model. Nmap is an external executable, not bundled or redistributed. WITN invokes it without a shell, captures XML output, limits each run to 1,024 addresses and the top 100 TCP ports, and enforces a five-minute timeout.
 
@@ -78,7 +79,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Roadmap
 
-1. Expand the provider-oriented discovery engine with independent host-discovery strategies and configurable TCP/UDP scanning.
+1. Expand the provider-oriented discovery engine with ICMP and additional independent host-discovery strategies, configurable UDP scanning, and richer per-method evidence reporting. The current milestone step adds configurable TCP ports and independent ARP-cache observations.
 2. Add vendor connection tests and read-only inventory retrieval for Meraki, Juniper Mist, and Aruba Central.
 3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
 4. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
