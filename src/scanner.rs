@@ -71,6 +71,13 @@ fn is_dns_response(packet: &[u8]) -> bool {
 fn ntp_probe_packet() -> [u8; 48] {
     let mut packet = [0u8; 48];
     packet[0] = 0x23; // LI=0, VN=4, mode=3 (client)
+    // Populate the transmit timestamp as required by ordinary NTP clients.
+    if let Ok(elapsed) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        let seconds = elapsed.as_secs().saturating_add(2_208_988_800) as u32;
+        let fraction = ((u64::from(elapsed.subsec_nanos()) << 32) / 1_000_000_000) as u32;
+        packet[40..44].copy_from_slice(&seconds.to_be_bytes());
+        packet[44..48].copy_from_slice(&fraction.to_be_bytes());
+    }
     packet
 }
 
