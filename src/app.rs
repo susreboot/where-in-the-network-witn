@@ -752,7 +752,7 @@ impl eframe::App for WitnApp {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
-                        for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OPEN TCP PORTS", "PROBE DURATION"] {
+                        for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN TCP PORTS", "SERVICE DETAILS", "PROBE DURATION"] {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                         }
                         ui.end_row();
@@ -765,7 +765,9 @@ impl eframe::App for WitnApp {
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
                                 .monospace().size(11.0));
                             ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                            ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "—".into()));
                             ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
+                            ui.label(if device.services.is_empty() { "—".to_string() } else { device.services.join("; ") });
                             ui.label(device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "—".into()));
                             ui.end_row();
                         }
