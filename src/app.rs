@@ -345,7 +345,7 @@ impl WitnApp {
         let query = self.inventory_search.trim().to_lowercase();
         let port_filter = self.inventory_port_filter.trim().parse::<u16>().ok();
         let mut devices: Vec<Device> = self.devices.iter().filter(|device| {
-            let searchable = format!("{} {} {} {} {} {} {}",
+            let searchable = format!("{} {} {} {} {} {} {} {}",
                 device.ip, device.hostname.as_deref().unwrap_or(""),
                 device.mac_address.as_deref().unwrap_or(""),
                 device.manufacturer.as_deref().unwrap_or(""),
