@@ -26,8 +26,8 @@ pub struct SnmpV3Credentials {
     pub privacy_password: String,
 }
 
-fn read_value(session: &mut SyncSession, oid: &[u32]) -> Result<String, String> {
-    let oid = Oid::from(oid).ok_or_else(|| "Invalid SNMP object identifier.".to_string())?;
+fn read_value(session: &mut SyncSession, oid: &[u64]) -> Result<String, String> {
+    let oid = Oid::from(oid).map_err(|_| "Invalid SNMP object identifier.".to_string())?;
 
     // The agent may report updated engine time/boots after discovery or reboot.
     // Retry once using the refreshed USM security state.
