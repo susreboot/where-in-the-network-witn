@@ -153,7 +153,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 ### Stage 3 — Expand native discovery
 - [x] Add named TCP port profiles for common endpoints, Windows / SMB, network infrastructure, and web services, while retaining custom TCP port selection.
 - [x] Add optional ICMP echo host discovery with a bounded one-ping probe and distinct response evidence.
-- [ ] Carefully scoped UDP discovery where useful.
+- [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
 - [ ] Improve hostname, OS, MAC, and device-type enrichment using multiple evidence sources.
 - [ ] Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.
 - [ ] Add reciprocal LLDP validation and CDP where supported.
@@ -176,7 +176,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ## Topology evidence and interpretation
 
-The scan-derived inventory map is a **scan-range view**, not a physical network diagram. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, a MAC address found in the local neighbor cache, and an IP address observed without either of those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
+The scan-derived inventory map is a **scan-range view**, not a physical network diagram. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, an ICMP echo reply, a DNS/NTP UDP protocol response, a MAC address found in the local neighbor cache, and an IP address observed without those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
 
 The SNMP view's LLDP neighborhood is different: its neighbor entries are reported by the queried device through LLDP-MIB. A displayed line means that device reported the neighbor; it does not establish that the neighbor reported the reverse relationship. Reciprocal LLDP validation and broader multi-device topology remain planned work. Missing LLDP entries do not prove that no physical connection exists.
 
