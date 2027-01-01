@@ -17,6 +17,7 @@ The first milestone includes:
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
+- A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independent of SNMP availability.
 - A dark graphite interface with cyan accents.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
