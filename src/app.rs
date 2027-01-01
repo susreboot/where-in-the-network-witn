@@ -487,6 +487,42 @@ impl eframe::App for WitnApp {
                         ui.end_row();
                     });
                     ui.add_space(12.0);
+                    ui.label(egui::RichText::new(format!("VLANs  •  {} discovered", info.vlans.len()))
+                        .size(10.0).strong().color(CYAN));
+                    egui::ScrollArea::horizontal().max_height(130.0).show(ui, |ui| {
+                        egui::Grid::new("snmp_vlans").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
+                            for heading in ["VLAN ID", "NAME", "OBSERVED PVID PORTS"] {
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                            }
+                            ui.end_row();
+                            for vlan in &info.vlans {
+                                ui.label(&vlan.vlan_id);
+                                ui.label(&vlan.name);
+                                ui.label(&vlan.member_ports);
+                                ui.end_row();
+                            }
+                        });
+                    });
+                    ui.add_space(12.0);
+                    ui.label(egui::RichText::new(format!("LLDP NEIGHBORS  •  {} discovered", info.neighbors.len()))
+                        .size(10.0).strong().color(CYAN));
+                    egui::ScrollArea::horizontal().max_height(160.0).show(ui, |ui| {
+                        egui::Grid::new("snmp_lldp").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
+                            for heading in ["LOCAL PORT INDEX", "REMOTE SYSTEM", "REMOTE PORT", "CHASSIS ID", "DESCRIPTION"] {
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                            }
+                            ui.end_row();
+                            for neighbor in &info.neighbors {
+                                ui.label(&neighbor.local_port);
+                                ui.label(&neighbor.remote_system);
+                                ui.label(&neighbor.remote_port);
+                                ui.label(egui::RichText::new(&neighbor.chassis_id).monospace().size(10.0));
+                                ui.label(&neighbor.remote_description);
+                                ui.end_row();
+                            }
+                        });
+                    });
+                    ui.add_space(12.0);
                     ui.label(egui::RichText::new(format!("INTERFACES  •  {} discovered", info.interfaces.len()))
                         .size(10.0).strong().color(CYAN));
                     egui::ScrollArea::horizontal().max_height(190.0).show(ui, |ui| {
