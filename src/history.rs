@@ -111,10 +111,47 @@ pub fn load_devices(id: i64) -> Result<Vec<Device>, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use std::net::Ipv4Addr;
+
+    fn device(ip: [u8; 4], ports: Vec<u16>) -> Device {
+        Device {
+            ip: Ipv4Addr::from(ip),
+            hostname: None,
+            hostname_source: None,
+            mac_address: None,
+            manufacturer: None,
+            open_ports: ports,
+            response_ms: None,
+            os_fingerprint: None,
+            os_accuracy: None,
+            services: Vec::new(),
+        }
+    }
+
     #[test]
     fn history_entry_stores_scan_metadata() {
-        let entry = super::HistoryEntry { id: 1, scanned_at: 1_700_000_000, targets: "192.168.1.0/24".into(), duration_ms: 2500, device_count: 12 };
+        let entry = HistoryEntry { id: 1, scanned_at: 1_700_000_000, targets: "192.168.1.0/24".into(), duration_ms: 2500, device_count: 12 };
         assert_eq!(entry.device_count, 12);
         assert!(entry.targets.contains("/24"));
+    }
+
+    #[test]
+    fn comparison_identifies_added_removed_and_changed_devices() {
+        let older = vec![
+            device([192, 168, 1, 10], vec![80]),
+            device([192, 168, 1, 20], vec![443]),
+        ];
+        let newer = vec![
+            device([192, 168, 1, 10], vec![80, 443]),
+            device([192, 168, 1, 30], vec![22]),
+        ];
+        let result = compare_devices(&older, &newer);
+        assert_eq!(result.added.len(), 1);
+        assert_eq!(result.added[0].ip, Ipv4Addr::new(192, 168, 1, 30));
+        assert_eq!(result.removed.len(), 1);
+        assert_eq!(result.removed[0].ip, Ipv4Addr::new(192, 168, 1, 20));
+        assert_eq!(result.changed.len(), 1);
+        assert!(result.changed[0].details.iter().any(|item| item == "Open TCP ports changed"));
     }
 }
