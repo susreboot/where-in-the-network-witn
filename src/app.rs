@@ -172,6 +172,8 @@ impl WitnApp {
                     ),
                     Err(message) => {
                         self.scanning = false;
+                        self.scan_cancel = None;
+                        self.scan_started = None;
                         self.receiver = None;
                         self.error = Some(message);
                     }
@@ -707,8 +709,8 @@ impl eframe::App for WitnApp {
                                     ui.label(chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0).map(|value| value.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_else(|| "Unknown date".to_string()));
                                     ui.label(entry.targets.replace("\n", ", "));
                                     ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
-                                    ui.label(egui::RichText::new(&entry.status).color(if entry.status == "Cancelled" { warning() } else { green() }));
                                     ui.label(entry.device_count.to_string());
+                                    ui.label(egui::RichText::new(&entry.status).color(if entry.status == "Cancelled" { warning() } else { green() }));
                                     if ui.button(if self.history_selected == Some(entry.id) { "Opened" } else { "Open" }).clicked() {
                                         match crate::history::load_devices(entry.id) {
                                             Ok(devices) => {
