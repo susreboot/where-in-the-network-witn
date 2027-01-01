@@ -17,6 +17,7 @@ The first milestone includes:
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
+- A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independent of SNMP availability.
 - A dark graphite interface with cyan accents.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
@@ -29,7 +30,7 @@ The first milestone includes:
 
 ## Important discovery limitation
 
-The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
+The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these group connectors are organizational relationships, not verified physical or Layer-2 links. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
@@ -59,8 +60,8 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 2. Multi-subnet scanning across directly connected and routed IPv4 networks.
 3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
 4. Expanded device identification and manufacturer/OUI coverage.
-5. Expand topology visualization to combine observations from multiple queried devices, verify reciprocal LLDP links, and support CSV export.
-6. Windows packaging, installer, icons, and automated release builds.
+5. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
+6. CSV export, Windows packaging, installer, icons, and automated release builds.
 
 ## Technology
 
