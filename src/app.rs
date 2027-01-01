@@ -812,10 +812,10 @@ impl eframe::App for WitnApp {
             match load_preferences() {
                 Ok(preferences) => {
                     self.theme_mode = preferences.theme_mode;
-                    self.inventory_search = preferences.inventory_search;
-                    self.inventory_port_filter = preferences.inventory_port_filter;
-                    self.inventory_host_filter = preferences.inventory_host_filter;
-                    self.inventory_sort = preferences.inventory_sort;
+                    self.inventory_search = preferences.inventory_search.clone();
+                    self.inventory_port_filter = preferences.inventory_port_filter.clone();
+                    self.inventory_host_filter = preferences.inventory_host_filter.clone();
+                    self.inventory_sort = preferences.inventory_sort.clone();
                     self.last_saved_preferences = Some(preferences);
                 }
                 Err(message) => self.settings_notice = Some(message),
