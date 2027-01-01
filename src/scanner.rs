@@ -81,11 +81,13 @@ fn ntp_probe_packet() -> [u8; 48] {
     packet
 }
 
-fn is_ntp_response(packet: &[u8]) -> bool {
-    if packet.len() < 48 { return false; }
+fn is_ntp_response(packet: &[u8], expected_originate_timestamp: &[u8]) -> bool {
+    if packet.len() < 48 || expected_originate_timestamp.len() != 8 { return false; }
     let version = (packet[0] >> 3) & 0x07;
     let mode = packet[0] & 0x07;
-    (3..=4).contains(&version) && matches!(mode, 4 | 5)
+    (3..=4).contains(&version)
+        && matches!(mode, 4 | 5)
+        && packet[24..32] == *expected_originate_timestamp
 }
 
 /// A UDP port is recorded only when a protocol-valid response comes back
@@ -106,7 +108,7 @@ async fn probe_udp_protocol(ip: Ipv4Addr, port: u16) -> bool {
     if source.ip() != IpAddr::V4(ip) || source.port() != port { return false; }
     match port {
         53 => is_dns_response(&buffer[..length]),
-        123 => is_ntp_response(&buffer[..length]),
+        123 => is_ntp_response(&buffer[..length], &payload[40..48]),
         _ => false,
     }
 }
@@ -611,10 +613,15 @@ mod tests {
 
         let mut ntp = [0u8; 48];
         ntp[0] = 0x24; // VN=4, server mode
-        assert!(super::is_ntp_response(&ntp));
+        let expected = [1, 2, 3, 4, 5, 6, 7, 8];
+        ntp[24..32].copy_from_slice(&expected);
+        assert!(super::is_ntp_response(&ntp, &expected));
         ntp[0] = 0x23; // client mode is not a server response
-        assert!(!super::is_ntp_response(&ntp));
-        assert!(!super::is_ntp_response(&ntp[..20]));
+        assert!(!super::is_ntp_response(&ntp, &expected));
+        ntp[0] = 0x24;
+        ntp[24] = 9; // mismatched originate timestamp is not our response
+        assert!(!super::is_ntp_response(&ntp, &expected));
+        assert!(!super::is_ntp_response(&ntp[..20], &expected));
     }
 
 
