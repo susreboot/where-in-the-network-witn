@@ -223,6 +223,73 @@ impl WitnApp {
     }
 }
 
+
+fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
+    ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(CYAN));
+    ui.label(egui::RichText::new("Connections reported by this device. One-sided observations are shown as observed, not independently verified links.")
+        .size(10.0).color(MUTED));
+    if info.neighbors.is_empty() {
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new("No LLDP neighbors were reported by this device.")
+            .size(11.0).color(MUTED));
+        return;
+    }
+    let width = ui.available_width().max(640.0);
+    let (canvas, _) = ui.allocate_exact_size(egui::vec2(width, 330.0), egui::Sense::hover());
+    let painter = ui.painter_at(canvas);
+    painter.rect_filled(canvas, egui::CornerRadius::same(10), egui::Color32::from_rgb(9, 16, 26));
+    let center = canvas.center();
+    let root_rect = egui::Rect::from_center_size(center, egui::vec2(210.0, 66.0));
+    let visible_count = info.neighbors.len().min(8);
+    let radius_x = (canvas.width() * 0.34).min(330.0).max(225.0);
+    let radius_y = 112.0_f32;
+    let mut nodes = Vec::new();
+    for (index, neighbor) in info.neighbors.iter().take(visible_count).enumerate() {
+        let angle = std::f32::consts::TAU * index as f32 / visible_count as f32
+            - std::f32::consts::FRAC_PI_2;
+        let position = center + egui::vec2(angle.cos() * radius_x, angle.sin() * radius_y);
+        nodes.push((neighbor, egui::Rect::from_center_size(position, egui::vec2(172.0, 62.0))));
+    }
+    for (neighbor, node_rect) in &nodes {
+        painter.line_segment([center, node_rect.center()],
+            egui::Stroke::new(1.6, egui::Color32::from_rgb(43, 145, 163)));
+        let midpoint = center.lerp(node_rect.center(), 0.52);
+        let local_port = info.interfaces.iter()
+            .find(|interface| interface.index.to_string() == neighbor.local_port)
+            .map(|interface| interface.description.as_str())
+            .filter(|description| !description.is_empty())
+            .unwrap_or(neighbor.local_port.as_str());
+        painter.text(midpoint + egui::vec2(0.0, -9.0), egui::Align2::CENTER_CENTER,
+            format!("Local: {local_port}"), egui::FontId::proportional(9.0), MUTED);
+    }
+    painter.rect_filled(root_rect, egui::CornerRadius::same(9), egui::Color32::from_rgb(20, 65, 78));
+    painter.rect_stroke(root_rect, egui::CornerRadius::same(9),
+        egui::Stroke::new(1.5, CYAN), egui::StrokeKind::Inside);
+    painter.text(root_rect.center() - egui::vec2(0.0, 10.0), egui::Align2::CENTER_CENTER,
+        if info.system_name.is_empty() { "Discovered device" } else { &info.system_name },
+        egui::FontId::proportional(13.0), WHITE);
+    painter.text(root_rect.center() + egui::vec2(0.0, 12.0), egui::Align2::CENTER_CENTER,
+        &info.target, egui::FontId::monospace(10.0), CYAN);
+    for (neighbor, node_rect) in nodes {
+        painter.rect_filled(node_rect, egui::CornerRadius::same(8), PANEL_ALT);
+        painter.rect_stroke(node_rect, egui::CornerRadius::same(8),
+            egui::Stroke::new(1.0, BORDER), egui::StrokeKind::Inside);
+        let name = if neighbor.remote_system.is_empty() { "Unnamed neighbor".to_string() }
+            else { neighbor.remote_system.chars().take(24).collect::<String>() };
+        painter.text(node_rect.center() - egui::vec2(0.0, 9.0), egui::Align2::CENTER_CENTER,
+            name, egui::FontId::proportional(11.0), WHITE);
+        painter.text(node_rect.center() + egui::vec2(0.0, 11.0), egui::Align2::CENTER_CENTER,
+            format!("Remote port: {}", if neighbor.remote_port.is_empty() { "Unknown" } else { &neighbor.remote_port }),
+            egui::FontId::proportional(9.0), MUTED);
+    }
+    if info.neighbors.len() > visible_count {
+        painter.text(egui::pos2(canvas.right() - 12.0, canvas.bottom() - 12.0),
+            egui::Align2::RIGHT_BOTTOM,
+            format!("+ {} additional neighbors not drawn", info.neighbors.len() - visible_count),
+            egui::FontId::proportional(10.0), MUTED);
+    }
+}
+
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_scan(ctx);
@@ -523,6 +590,8 @@ impl eframe::App for WitnApp {
                         });
                     });
                     ui.add_space(12.0);
+                    draw_lldp_topology(ui, info);
+                    ui.add_space(14.0);
                     ui.label(egui::RichText::new(format!("INTERFACES  •  {} discovered", info.interfaces.len()))
                         .size(10.0).strong().color(CYAN));
                     egui::ScrollArea::horizontal().max_height(190.0).show(ui, |ui| {
