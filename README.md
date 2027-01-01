@@ -130,7 +130,9 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Remove duplicate workspace navigation and redundant Settings entry points.
 - [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
 - [x] Add conservative evidence-based device classifications, explicit observation-status labels, and actionable scan-error guidance.
-- [ ] Review spacing, typography, keyboard navigation, and resizing across workspaces.
+- [ ] Review spacing and typography consistency across every workspace.
+- [x] Add Ctrl+1 through Ctrl+5 shortcuts for Overview, NOC, Scan History, Help / About, and Settings.
+- [x] Make the workspace sidebar user-resizable and adapt central content margins for narrower windows.
 - [ ] Improve topology readability and distinguish observed facts from inferred grouping.
 - [ ] Add history retention and deletion controls.
 
@@ -166,6 +168,8 @@ Observation status distinguishes a TCP connection response from a local neighbor
 ## UI polish notes
 
 The workspace navigation presents one entry per destination. Settings is accessed from the sidebar rather than duplicated in the top bar. Inventory empty states distinguish an unpopulated inventory from filters that hide existing results, and the filtered-empty state provides a one-click reset.
+
+The sidebar can be resized between a compact and expanded width. Central workspace margins reduce on narrower application windows to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
 
 ## Interface themes
 
