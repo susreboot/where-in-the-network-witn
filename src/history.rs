@@ -83,7 +83,7 @@ pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
 
     for (ip, device) in &new {
         match old.get(ip) {
-            None => comparison.added.push((*device).clone()),
+            None => comparison.added.push((**device).clone()),
             Some(previous) => {
                 let mut details = Vec::new();
                 if previous.hostname != device.hostname { details.push("Hostname changed".to_string()); }
@@ -97,7 +97,7 @@ pub fn compare_devices(older: &[Device], newer: &[Device]) -> ScanComparison {
         }
     }
     for (ip, device) in &old {
-        if !new.contains_key(ip) { comparison.removed.push((*device).clone()); }
+        if !new.contains_key(ip) { comparison.removed.push((**device).clone()); }
     }
     comparison
 }
