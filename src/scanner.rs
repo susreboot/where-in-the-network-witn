@@ -8,7 +8,7 @@ use std::{
 };
 use tokio::{net::TcpStream, task::JoinSet, time::timeout};
 
-const PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
+pub const DEFAULT_TCP_PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
 const NETBIOS_LOOKUP_TIMEOUT: Duration = Duration::from_millis(1_800);
 
@@ -223,6 +223,7 @@ impl DiscoveryProvider for TcpConnectProvider {
 
     fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
         let networks = request.networks;
+        let ports = request.tcp_ports;
         std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -253,6 +254,19 @@ impl DiscoveryProvider for TcpConnectProvider {
                 )));
                 return;
             }
+            // Neighbor-cache observations are an independent discovery source.
+            let mut known_neighbors = read_arp_cache();
+            for (ip, mac) in known_neighbors.iter() {
+                if networks.iter().any(|network| network.contains(ip)) {
+                    let _ = sender.send(ScanEvent::DeviceUpdated(Device {
+                        ip: *ip, hostname: None, hostname_source: None,
+                        manufacturer: manufacturer_for_mac(mac), mac_address: Some(mac.clone()),
+                        open_ports: Vec::new(), response_ms: None, os_fingerprint: None,
+                        os_accuracy: None, services: Vec::new(),
+                    }));
+                }
+            }
+
             let mut tasks = JoinSet::new();
             let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(128));
             let netbios_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(16));
@@ -264,7 +278,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
                     let started = std::time::Instant::now();
-                    let open_ports = scan_tcp_ports(ip, PORTS, TCP_CONNECT_TIMEOUT).await;
+                    let open_ports = scan_tcp_ports(ip, &ports, TCP_CONNECT_TIMEOUT).await;
 
                     if !open_ports.is_empty() {
                         let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
@@ -296,6 +310,7 @@ impl DiscoveryProvider for TcpConnectProvider {
             // The UI already received DeviceFound events, so emit updates for
             // matching IPs after the neighbor table has been read.
             for (ip, mac) in neighbors {
+                known_neighbors.insert(ip, mac.clone());
                 if !networks.iter().any(|network| network.contains(&ip)) {
                     continue;
                 }
