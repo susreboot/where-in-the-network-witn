@@ -186,11 +186,12 @@ fn device_csv_fields(device: &Device) -> Vec<String> {
         device.services.join("; "),
         device.response_ms.map(|value| value.to_string()).unwrap_or_default(),
         device.icmp_response_ms.map(|value| value.to_string()).unwrap_or_default(),
+        device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join("; "),
     ]
 }
 
 pub fn export_inventory_csv(devices: &[Device]) -> String {
-    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms\n");
+    let mut output = String::from("IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms,UDP protocol responses\n");
     for device in devices {
         output.push_str(&csv_row(&device_csv_fields(device)));
         output.push('\n');
@@ -288,7 +289,8 @@ pub fn export_noc_html(
             html_escape(&device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")),
             html_escape(device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted")),
             device.response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
-            device.icmp_response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into())
+            device.icmp_response_ms.map(|v| format!("{v}")).unwrap_or_else(|| "—".into()),
+            html_escape(&device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", "))
         ));
     }
     if rows.is_empty() { rows.push_str("<tr><td colspan=\"8\" class=\"empty\">No devices were discovered.</td></tr>"); }
@@ -344,8 +346,8 @@ footer{{border-top:1px solid var(--line);margin-top:28px;padding-top:12px;color:
 <section class="map-page page-break"><div class="page-heading"><div><div class="section-kicker">02 / Scan topology listing</div><h2>Scan-range inventory map</h2></div><p>{devices} devices · {groups_count} scan group(s)<br>Groups reflect supplied target ranges, not physical links.</p></div>{map_sections}
 <footer>Evidence markers describe the strongest available observation for each endpoint. Default gateway information is taken from the workstation's active IPv4 routing table; it is not a discovered switch connection.</footer></section>
 <section class="inventory-page page-break"><div class="page-heading"><div><div class="section-kicker">03 / Asset register</div><h2>Network asset inventory</h2></div><p>{devices} records<br>Sorted in scan result order</p></div>
-<table><colgroup><col style="width:12%"><col style="width:16%"><col style="width:16%"><col style="width:14%"><col style="width:10%"><col style="width:18%"><col style="width:7%"><col style="width:7%"></colgroup>
-<thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th></tr></thead><tbody>{rows}</tbody></table>
+<table><colgroup><col style="width:12%"><col style="width:16%"><col style="width:16%"><col style="width:14%"><col style="width:10%"><col style="width:18%"><col style="width:6%"><col style="width:6%"><col style="width:7%"></colgroup>
+<thead><tr><th>IP address</th><th>Hostname</th><th>MAC address</th><th>Manufacturer</th><th>TCP ports</th><th>OS fingerprint</th><th>TCP ms</th><th>ICMP ms</th><th>UDP replies</th></tr></thead><tbody>{rows}</tbody></table>
 <footer>Response times are measured by the corresponding probe and are not service-health measurements. OS fingerprints are estimates when supplied by Nmap.</footer></section>
 </main></body></html>"#,
         generated=html_escape(&generated), status=html_escape(status), devices=devices.len(),
@@ -431,8 +433,8 @@ pub fn export_noc_pdf(
     }
     pages.extend(map_pages);
 
-    let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS"];
-    let widths = [90.0_f32, 115.0, 115.0, 105.0, 72.0, 180.0, 52.0, 52.0];
+    let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS","UDP REPLIES"];
+    let widths = [82.0_f32, 105.0, 105.0, 95.0, 65.0, 160.0, 48.0, 48.0, 55.0];
     let mut asset_chunks: Vec<Vec<&Device>> = devices.chunks(22).map(|chunk| chunk.iter().collect()).collect();
     if asset_chunks.is_empty() { asset_chunks.push(Vec::new()); }
     for (page_index, chunk) in asset_chunks.iter().enumerate() {
@@ -456,6 +458,7 @@ pub fn export_noc_pdf(
                 device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted").chars().take(30).collect(),
                 device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
                 device.icmp_response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
+                device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(","),
             ];
             x = 36.0;
             for (i, field) in fields.iter().enumerate() {
@@ -509,14 +512,14 @@ pub fn export_noc_csv(
 ) -> String {
     let generated = chrono::Utc::now().to_rfc3339();
     let identified = devices.iter().filter(|device| device.mac_address.is_some()).count();
-    let mut output = String::from("Record type,Generated at,Scan status,Targets,Addresses checked,Total addresses,Default gateway,Discovered devices,MAC identified,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,TCP response ms,ICMP response ms\n");
+    let mut output = String::from("Record type,Generated at,Scan status,Targets,Addresses checked,Total addresses,Default gateway,Discovered devices,MAC identified,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,TCP response ms,ICMP response ms,UDP protocol responses\n");
     let summary = vec![
         "NOC summary".to_string(), generated.clone(), status.to_string(), targets.to_string(),
         checked.to_string(), total.to_string(), gateway.map(|ip| ip.to_string()).unwrap_or_default(),
         devices.len().to_string(), identified.to_string(),
     ];
     let mut summary = summary;
-    summary.extend(std::iter::repeat_n(String::new(), 11));
+    summary.extend(std::iter::repeat_n(String::new(), 12));
     output.push_str(&csv_row(&summary));
     output.push('\n');
     for device in devices {
@@ -576,6 +579,7 @@ mod tests {
             open_ports: ports,
             response_ms: None,
             icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
             os_fingerprint: None,
             os_accuracy: None,
             services: Vec::new(),
