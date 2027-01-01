@@ -142,6 +142,9 @@ pub struct WitnApp {
     history_entries: Vec<crate::history::HistoryEntry>,
     history_selected: Option<i64>,
     history_devices: Vec<Device>,
+    history_compare_a: Option<i64>,
+    history_compare_b: Option<i64>,
+    history_comparison: Option<crate::history::ScanComparison>,
     history_error: Option<String>,
     scan_started: Option<std::time::Instant>,
 }
@@ -669,7 +672,7 @@ impl eframe::App for WitnApp {
                         } else {
                             let entries = self.history_entries.clone();
                             egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
-                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "ACTION"] {
+                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "ACTIONS"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -678,7 +681,7 @@ impl eframe::App for WitnApp {
                                     ui.label(entry.targets.replace("\n", ", "));
                                     ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
                                     ui.label(entry.device_count.to_string());
-                                    if ui.button(if self.history_selected == Some(entry.id) { "Opened" } else { "Open scan" }).clicked() {
+                                    if ui.button(if self.history_selected == Some(entry.id) { "Opened" } else { "Open" }).clicked() {
                                         match crate::history::load_devices(entry.id) {
                                             Ok(devices) => {
                                                 self.history_selected = Some(entry.id);
@@ -688,11 +691,57 @@ impl eframe::App for WitnApp {
                                             Err(message) => self.history_error = Some(message),
                                         }
                                     }
+                                    if ui.button(if self.history_compare_a == Some(entry.id) { "A selected" } else { "Set A" }).clicked() {
+                                        self.history_compare_a = Some(entry.id);
+                                        self.history_comparison = None;
+                                    }
+                                    if ui.button(if self.history_compare_b == Some(entry.id) { "B selected" } else { "Set B" }).clicked() {
+                                        self.history_compare_b = Some(entry.id);
+                                        self.history_comparison = None;
+                                    }
                                     ui.end_row();
                                 }
                             });
                         }
                     });
+                if self.history_compare_a.is_some() && self.history_compare_b.is_some() {
+                    let a = self.history_compare_a.unwrap();
+                    let b = self.history_compare_b.unwrap();
+                    if a == b {
+                        ui.colored_label(warning(), "Choose two different scans to compare.");
+                    } else {
+                        if self.history_comparison.is_none() {
+                            match (crate::history::load_devices(a), crate::history::load_devices(b)) {
+                                (Ok(older), Ok(newer)) => self.history_comparison = Some(crate::history::compare_devices(&older, &newer)),
+                                (Err(message), _) | (_, Err(message)) => self.history_error = Some(message),
+                            }
+                        }
+                        if let Some(comparison) = &self.history_comparison {
+                            ui.add_space(16.0);
+                            ui.label(egui::RichText::new(format!("SCAN COMPARISON — #{} → #{}", a, b)).size(13.0).strong().color(cyan()));
+                            ui.columns(3, |columns| {
+                                Self::metric(&mut columns[0], "Added", comparison.added.len().to_string(), "Present in B, not A");
+                                Self::metric(&mut columns[1], "Removed", comparison.removed.len().to_string(), "Present in A, not B");
+                                Self::metric(&mut columns[2], "Changed", comparison.changed.len().to_string(), "Same IP, changed observations");
+                            });
+                            egui::Frame::new().fill(panel()).stroke(egui::Stroke::new(1.0, border()))
+                                .corner_radius(egui::CornerRadius::same(10)).inner_margin(12.0).show(ui, |ui| {
+                                    if comparison.added.is_empty() && comparison.removed.is_empty() && comparison.changed.is_empty() {
+                                        ui.label(egui::RichText::new("No differences found between these saved scans.").color(muted()));
+                                    }
+                                    for device in &comparison.added {
+                                        ui.colored_label(green(), format!("ADDED  {}  {}", device.ip, device.hostname.as_deref().unwrap_or("Unknown")));
+                                    }
+                                    for device in &comparison.removed {
+                                        ui.colored_label(danger(), format!("REMOVED  {}  {}", device.ip, device.hostname.as_deref().unwrap_or("Unknown")));
+                                    }
+                                    for change in &comparison.changed {
+                                        ui.label(format!("CHANGED  {}  {}", change.ip, change.details.join(", ")));
+                                    }
+                                });
+                        }
+                    }
+                }
                 if let Some(id) = self.history_selected {
                     ui.add_space(16.0);
                     ui.label(egui::RichText::new(format!("SAVED SCAN #{} — {} DEVICES", id, self.history_devices.len())).size(10.0).strong().color(cyan()));
