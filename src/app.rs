@@ -17,6 +17,9 @@ fn white() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Re
 fn green() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
 fn danger() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(176, 48, 48) } else { egui::Color32::from_rgb(255, 139, 130) } }
 fn warning() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(156, 91, 24) } else { egui::Color32::from_rgb(255, 183, 102) } }
+fn success_surface() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(224, 242, 234) } else { success_surface() } }
+fn success_border() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(119, 177, 148) } else { egui::Color32::from_rgb(48, 150, 111) } }
+fn success_text() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 91, 61) } else { egui::Color32::from_rgb(145, 235, 190) } }
 
 fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
@@ -309,7 +312,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
     if let Some(gateway) = gateway_ip {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("DEFAULT GATEWAY").size(10.0).strong().color(muted()));
-            ui.label(egui::RichText::new(gateway.to_string()).size(18.0).strong().monospace().color(egui::Color32::from_rgb(255, 190, 92)));
+            ui.label(egui::RichText::new(gateway.to_string()).size(18.0).strong().monospace().color(warning()));
         });
     } else {
         ui.label(egui::RichText::new("Default gateway not detected from the active IPv4 routing table.").size(10.0).color(muted()));
@@ -391,7 +394,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             let node = egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(card_width, card_height));
             painter.rect_filled(node, egui::CornerRadius::same(8), panel_alt());
             painter.rect_stroke(node, egui::CornerRadius::same(8),
-                egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 67, 83)), egui::StrokeKind::Inside);
+                egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
             painter.rect_filled(
                 egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
                 egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, cyan());
@@ -420,16 +423,16 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
                     let pill = egui::Rect::from_min_size(egui::pos2(port_x, port_y), egui::vec2(pill_width, 18.0));
                     painter.rect_filled(pill, egui::CornerRadius::same(5), egui::Color32::from_rgb(25, 76, 62));
                     painter.rect_stroke(pill, egui::CornerRadius::same(5),
-                        egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 150, 111)), egui::StrokeKind::Inside);
+                        egui::Stroke::new(1.0, success_border()), egui::StrokeKind::Inside);
                     painter.text(pill.center(), egui::Align2::CENTER_CENTER, label,
-                        egui::FontId::monospace(9.0), green());
+                        egui::FontId::monospace(9.0), success_text());
                     port_x += pill_width + 5.0;
                     if port_x + 34.0 > node.right() - 8.0 { break; }
                 }
                 if device.open_ports.len() > 1 && port_x > node.right() - 42.0 {
                     painter.text(node.right_bottom() + egui::vec2(-9.0, -8.0), egui::Align2::RIGHT_BOTTOM,
                         format!("+{} more", device.open_ports.len().saturating_sub(((node.right() - (node.left() + 12.0)) / 38.0) as usize)),
-                        egui::FontId::proportional(8.0), egui::Color32::from_rgb(112, 230, 174));
+                        egui::FontId::proportional(8.0), success_text());
                 }
             }
         }
@@ -965,11 +968,11 @@ impl eframe::App for WitnApp {
                                             .size(11.0).color(muted()));
                                     });
                                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                        egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(218, 239, 229) } else { egui::Color32::from_rgb(21, 67, 59) })
+                                        egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(19, 105, 73) } else { egui::Color32::from_rgb(21, 67, 59) })
                                             .corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(9, 5))
                                             .show(ui, |ui| {
                                                 ui.label(egui::RichText::new("LOCAL CREDENTIAL VAULT").size(9.0).strong()
-                                                    .color(green()));
+                                                    .color(egui::Color32::WHITE));
                                             });
                                     });
                                 });
@@ -1081,11 +1084,11 @@ impl eframe::App for WitnApp {
                             .stroke(egui::Stroke::new(1.0, border()))
                             .corner_radius(egui::CornerRadius::same(10)).inner_margin(14.0).show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(green()));
+                                    ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(cyan()));
                                     ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(muted()));
                                 });
                                 ui.label(egui::RichText::new("Saved API secrets are protected by the current Windows user profile. WITN does not store them in its own configuration files. Organization IDs and endpoint fields remain in memory for this session.")
-                                    .size(10.0).color(muted()));
+                                    .size(10.5).color(white()));
                                 ui.add_space(12.0);
                                 ui.horizontal_wrapped(|ui| {
                                     let save = egui::Button::new(egui::RichText::new("Save credentials").strong().color(
