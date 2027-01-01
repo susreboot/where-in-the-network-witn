@@ -130,7 +130,9 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Remove duplicate workspace navigation and redundant Settings entry points.
 - [x] Improve inventory empty-state guidance and provide a direct clear-filters action.
 - [x] Add conservative evidence-based device classifications, explicit observation-status labels, and actionable scan-error guidance.
-- [x] Align the discovered-device search, port filter, device filter, sort control, and clear action in a consistent labeled grid.\n- [ ] Review spacing and typography consistency across every workspace.
+- [x] Align the discovered-device search, port filter, device filter, sort control, and clear action in a consistent labeled grid.
+- [x] Standardize workspace title size, subtitle styling, and title-to-subtitle spacing across Overview, NOC, Scan History, and Help / About.
+- [ ] Review spacing and typography consistency across every workspace.
 - [x] Add Ctrl+1 through Ctrl+5 shortcuts for Overview, NOC, Scan History, Help / About, and Settings.
 - [x] Make the workspace sidebar user-resizable and use consistent compact central workspace padding.
 - [ ] Improve topology readability and distinguish observed facts from inferred grouping.
