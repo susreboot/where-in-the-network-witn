@@ -100,7 +100,6 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
             let normalized = match kind.to_ascii_lowercase().as_str() {
                 "router" | "switch" | "firewall" => Some("Network appliance"),
                 "printer" => Some("Printer"),
-                "general purpose" => Some("General-purpose computer"),
                 "specialized" => Some("Specialized device"),
                 _ => None,
             };
@@ -126,6 +125,20 @@ mod tests {
         assert_eq!(devices[0].os_accuracy, Some(96));
         assert!(devices[0].services[0].contains("Windows 10"));
     }
+    #[test]
+    fn parses_nmap_os_class_and_identity_sources() {
+        let xml = r#"<nmaprun><host><status state="up"/><address addr="192.168.1.1" addrtype="ipv4"/><address addr="00:05:85:11:22:33" addrtype="mac"/><hostnames><hostname name="router.example.local."/></hostnames><ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port></ports><os><osmatch name="Juniper Junos" accuracy="98"/><osclass type="router" vendor="Juniper" osfamily="Junos" accuracy="98"/></os></host></nmaprun>"#;
+        let devices = parse_xml(xml).expect("valid Nmap XML");
+        let item = &devices[0];
+        assert_eq!(item.hostname.as_deref(), Some("router.example.local"));
+        assert_eq!(item.hostname_source.as_deref(), Some("Nmap hostname"));
+        assert_eq!(item.mac_address.as_deref(), Some("00:05:85:11:22:33"));
+        assert_eq!(item.manufacturer.as_deref(), Some("Juniper Networks"));
+        assert_eq!(item.os_fingerprint_source.as_deref(), Some("Nmap OS detection"));
+        assert_eq!(item.device_type.as_deref(), Some("Network appliance"));
+        assert_eq!(item.device_type_source.as_deref(), Some("Nmap OS class"));
+    }
+
     #[test] fn ignores_hosts_without_ipv4_and_down_hosts() {
         let xml = r#"<nmaprun><host><status state="up"/><address addr="fe80::1" addrtype="ipv6"/></host><host><status state="down"/><address addr="192.168.1.2" addrtype="ipv4"/></host></nmaprun>"#;
         assert!(parse_xml(xml).expect("valid XML").is_empty());
