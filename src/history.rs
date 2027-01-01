@@ -199,7 +199,7 @@ pub fn export_inventory_csv(devices: &[Device]) -> String {
 }
 
 pub fn export_history_csv(entries: &[HistoryEntry]) -> Result<String, String> {
-    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms\n");
+    let mut output = String::from("Scan ID,Scan date/time,Targets,Duration ms,Scan status,Device count,IP address,Hostname,Hostname source,MAC address,Manufacturer,Open TCP ports,OS fingerprint,OS accuracy percent,Detected services,Probe duration ms,ICMP response ms\n");
     for entry in entries {
         let scanned_at = chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0)
             .map(|value| value.to_rfc3339()).unwrap_or_default();
