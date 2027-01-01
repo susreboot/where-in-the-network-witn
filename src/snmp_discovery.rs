@@ -16,6 +16,18 @@ pub struct SnmpSystemInfo {
     pub system_description: String,
     pub object_identifier: String,
     pub uptime_ticks: String,
+    pub interfaces: Vec<SnmpInterface>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SnmpInterface {
+    pub index: u32,
+    pub description: String,
+    pub mac_address: String,
+    pub admin_status: String,
+    pub oper_status: String,
+    pub mtu: String,
+    pub speed: String,
 }
 
 #[derive(Debug)]
@@ -50,6 +62,86 @@ fn read_value(session: &mut SyncSession, oid: &[u64]) -> Result<String, String> 
         Value::Integer(value) => Ok(value.to_string()),
         other => Ok(format!("{other:?}")),
     }
+}
+
+fn value_to_text(value: Value<'_>) -> String {
+    match value {
+        Value::OctetString(bytes) => {
+            if bytes.iter().all(|byte| byte.is_ascii_graphic() || *byte == b' ') {
+                String::from_utf8_lossy(bytes).trim().to_string()
+            } else {
+                bytes.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(":")
+            }
+        }
+        Value::ObjectIdentifier(value) => value.to_string(),
+        Value::Timeticks(value) => format!("{value} ticks"),
+        Value::Integer(value) => value.to_string(),
+        Value::Counter32(value) => value.to_string(),
+        Value::Unsigned32(value) => value.to_string(),
+        Value::Counter64(value) => value.to_string(),
+        other => format!("{other:?}"),
+    }
+}
+
+fn walk_interface_column(
+    session: &mut SyncSession,
+    base_oid: &[u64],
+) -> Result<std::collections::BTreeMap<u32, String>, String> {
+    let base = base_oid.iter().map(u64::to_string).collect::<Vec<_>>().join(".");
+    let mut cursor = Oid::from(base_oid).map_err(|_| "Invalid interface table OID.".to_string())?;
+    let mut values = std::collections::BTreeMap::new();
+
+    // Bound each column walk so a misbehaving agent cannot make discovery unbounded.
+    for _ in 0..512 {
+        let response = match session.getnext(&cursor) {
+            Ok(response) => response,
+            Err(snmp2::Error::AuthUpdated) => session.getnext(&cursor)
+                .map_err(|error| format!("SNMP interface query failed: {error}"))?,
+            Err(error) => return Err(format!("SNMP interface query failed: {error}")),
+        };
+        let Some((returned_oid, value)) = response.varbinds.into_iter().next() else { break };
+        let returned = returned_oid.to_string();
+        let Some(suffix) = returned.strip_prefix(&(base.clone() + ".")) else { break };
+        let Ok(index) = suffix.parse::<u32>() else { break };
+        values.insert(index, value_to_text(value));
+        cursor = Oid::from(
+            returned.split('.').filter_map(|part| part.parse::<u64>().ok()).collect::<Vec<_>>().as_slice()
+        ).map_err(|_| "The SNMP agent returned an invalid interface OID.".to_string())?;
+    }
+    Ok(values)
+}
+
+fn discover_interfaces(session: &mut SyncSession) -> Result<Vec<SnmpInterface>, String> {
+    // IF-MIB columns, indexed by ifIndex.
+    let descriptions = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,2])?;
+    let macs = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,6])?;
+    let mtu = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,4])?;
+    let speed = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,5])?;
+    let admin = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,7])?;
+    let oper = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,8])?;
+
+    let mut rows = Vec::new();
+    for (index, description) in descriptions {
+        let status = |map: &std::collections::BTreeMap<u32, String>| {
+            match map.get(&index).map(String::as_str) {
+                Some("1") => "Up".to_string(),
+                Some("2") => "Down".to_string(),
+                Some("3") => "Testing".to_string(),
+                Some(value) => value.to_string(),
+                None => "Unknown".to_string(),
+            }
+        };
+        rows.push(SnmpInterface {
+            index,
+            description,
+            mac_address: macs.get(&index).cloned().filter(|value| !value.is_empty()).unwrap_or_else(|| "—".into()),
+            admin_status: status(&admin),
+            oper_status: status(&oper),
+            mtu: mtu.get(&index).cloned().unwrap_or_else(|| "—".into()),
+            speed: speed.get(&index).cloned().unwrap_or_else(|| "—".into()),
+        });
+    }
+    Ok(rows)
 }
 
 /// Read-only SNMPv3 system identity probe. This function deliberately exposes
@@ -92,6 +184,7 @@ pub fn probe_system(credentials: SnmpV3Credentials) -> Result<SnmpSystemInfo, St
     let system_description = read_value(&mut session, &[1, 3, 6, 1, 2, 1, 1, 1, 0])?;
     let object_identifier = read_value(&mut session, &[1, 3, 6, 1, 2, 1, 1, 2, 0])?;
     let uptime_ticks = read_value(&mut session, &[1, 3, 6, 1, 2, 1, 1, 3, 0])?;
+    let interfaces = discover_interfaces(&mut session)?;
 
     Ok(SnmpSystemInfo {
         target,
@@ -99,6 +192,7 @@ pub fn probe_system(credentials: SnmpV3Credentials) -> Result<SnmpSystemInfo, St
         system_description,
         object_identifier,
         uptime_ticks,
+        interfaces,
     })
 }
 
