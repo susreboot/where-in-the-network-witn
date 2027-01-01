@@ -281,7 +281,7 @@ pub fn export_noc_html(
     let mut rows = String::new();
     for device in devices {
         rows.push_str(&format!(
-            "<tr><td class=\"mono\">{}</td><td>{}</td><td class=\"mono\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+            "<tr><td class=\"mono\">{}</td><td>{}</td><td class=\"mono\">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
             device.ip,
             html_escape(device.hostname.as_deref().unwrap_or("Unknown")),
             html_escape(device.mac_address.as_deref().unwrap_or("—")),
