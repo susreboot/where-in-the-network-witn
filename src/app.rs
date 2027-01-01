@@ -1054,7 +1054,9 @@ impl eframe::App for WitnApp {
                         }
                         ui.end_row();
                         for device in &visible_devices {
-                            ui.label(egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan()));
+                            if ui.selectable_label(self.selected == Some(device.ip), egui::RichText::new(device.ip.to_string()).monospace().size(12.0).color(cyan())).clicked() {
+                                self.selected = Some(device.ip);
+                            }
                             ui.label(device.hostname.as_deref().unwrap_or("Not resolved"));
                             ui.label(device.hostname_source.as_deref().unwrap_or("-"));
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
@@ -1080,6 +1082,38 @@ impl eframe::App for WitnApp {
                         });
                     }
                 });
+                if let Some(device) = self.selected.and_then(|ip| self.devices.iter().find(|device| device.ip == ip)).cloned() {
+                    ui.add_space(14.0);
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new("DEVICE DETAILS").size(11.0).strong().color(cyan()));
+                        ui.label(egui::RichText::new(device.ip.to_string()).monospace().strong().color(white()));
+                        if ui.small_button("Close").clicked() {
+                            self.selected = None;
+                        }
+                    });
+                    ui.add_space(8.0);
+                    egui::Grid::new("selected_device_details").num_columns(2).striped(true).spacing([18.0, 8.0]).show(ui, |ui| {
+                        let rows = [
+                            ("Hostname", device.hostname.clone().unwrap_or_else(|| "Not resolved".into())),
+                            ("Hostname source", device.hostname_source.clone().unwrap_or_else(|| "Unavailable".into())),
+                            ("MAC address", device.mac_address.clone().unwrap_or_else(|| "Unavailable".into())),
+                            ("Manufacturer", device.manufacturer.clone().unwrap_or_else(|| "Unknown".into())),
+                            ("Operating system", device.os_fingerprint.clone().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or(os)).unwrap_or_else(|| "Not fingerprinted".into())),
+                            ("Open TCP ports", if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
+                            ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
+                            ("Probe duration", device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())),
+                        ];
+                        for (label, value) in rows {
+                            ui.label(egui::RichText::new(label).size(10.5).color(muted()));
+                            ui.label(egui::RichText::new(value).size(11.0).color(white()));
+                            ui.end_row();
+                        }
+                    });
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new("Discovery observations are best-effort. Missing values mean the information was not available from the methods used; they do not prove the device lacks that capability.")
+                        .size(9.5).color(muted()));
+                }
             });
             ui.add_space(10.0);
             ui.label(egui::RichText::new("Discovery uses TCP connection checks on selected common ports. Devices that block these checks may not appear.")
