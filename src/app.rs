@@ -25,15 +25,13 @@ pub fn configure_style(ctx: &egui::Context) {
     style.visuals.widgets.noninteractive.bg_fill = PANEL;
     style.visuals.widgets.noninteractive.fg_stroke.color = MUTED;
     style.visuals.widgets.inactive.bg_fill = PANEL_ALT;
-    style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, BORDER);
+    style.visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, BORDER);
     style.visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(29, 47, 63);
     style.visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, CYAN);
     style.visuals.widgets.active.bg_fill = egui::Color32::from_rgb(25, 64, 76);
     style.visuals.selection.bg_fill = egui::Color32::from_rgb(20, 104, 119);
     style.spacing.item_spacing = egui::vec2(10.0, 10.0);
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
-    style.visuals.window_rounding = egui::CornerRadius::same(12);
-    style.visuals.menu_rounding = egui::CornerRadius::same(8);
     ctx.set_style(style);
 }
 
@@ -116,14 +114,14 @@ impl WitnApp {
         if self.scanning { ctx.request_repaint_after(std::time::Duration::from_millis(80)); }
     }
 
-    fn metric(ui: &mut egui::Ui, label: &str, value: String, note: &str) {
+    fn metric(ui: &mut egui::Ui, label: &str, value: String, note: impl Into<String>) {
         egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
             .corner_radius(egui::CornerRadius::same(10)).inner_margin(16.0)
             .show(ui, |ui| {
                 ui.label(egui::RichText::new(label.to_uppercase()).size(10.0).strong().color(MUTED));
                 ui.add_space(7.0);
                 ui.label(egui::RichText::new(value).size(27.0).strong().color(WHITE));
-                ui.label(egui::RichText::new(note).size(11.0).color(MUTED));
+                ui.label(egui::RichText::new(note.into()).size(11.0).color(MUTED));
             });
     }
 }
@@ -140,7 +138,7 @@ impl eframe::App for WitnApp {
                 ui.label(egui::RichText::new("◈").size(28.0).strong().color(CYAN));
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new("WITN").size(20.0).strong().color(WHITE));
-                    ui.label(egui::RichText::new("WHERE IN THE NETWORK").size(9.0).strong().tracking(2.0).color(MUTED));
+                    ui.label(egui::RichText::new("WHERE IN THE NETWORK").size(9.0).strong().color(MUTED));
                 });
                 ui.add_space(18.0);
                 ui.separator();
@@ -157,7 +155,7 @@ impl eframe::App for WitnApp {
                 .inner_margin(egui::Margin::same(18)))
             .show(ctx, |ui| {
                 ui.add_space(10.0);
-                ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().tracking(1.5).color(MUTED));
+                ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
                 ui.add_space(12.0);
                 ui.label(egui::RichText::new("▦   Overview").size(13.0).strong().color(CYAN));
                 ui.add_space(10.0);
@@ -196,7 +194,7 @@ impl eframe::App for WitnApp {
 
             ui.columns(3, |columns| {
                 Self::metric(&mut columns[0], "Devices discovered", self.devices.len().to_string(), "Responding on checked TCP ports");
-                Self::metric(&mut columns[1], "Addresses checked", self.checked.to_string(), if self.total > 0 { format!("of {}", self.total) } else { "No scan run yet".into() });
+                Self::metric(&mut columns[1], "Addresses checked", self.checked.to_string(), if self.total > 0 { format!("of {}", self.total) } else { "No scan run yet" });
                 Self::metric(&mut columns[2], "Scan coverage", if self.total > 0 { format!("{:.0}%", self.checked as f32 / self.total as f32 * 100.0) } else { "—".into() }, "Address checks completed");
             });
             ui.add_space(18.0);
