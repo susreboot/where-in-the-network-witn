@@ -35,11 +35,15 @@ fn connect() -> Result<Connection, String> {
              devices_json TEXT NOT NULL
          );"
     ).map_err(|e| format!("Could not initialize scan history database: {e}"))?;
-    let has_status: bool = connection.prepare("PRAGMA table_info(scans)")
-        .and_then(|mut statement| statement.query_map([], |row| row.get::<_, String>(1)))
-        .map_err(|e| format!("Could not inspect scan history schema: {e}"))?
-        .filter_map(Result::ok)
-        .any(|name| name == "status");
+    let columns = {
+        let mut statement = connection.prepare("PRAGMA table_info(scans)")
+            .map_err(|e| format!("Could not inspect scan history schema: {e}"))?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Could not inspect scan history schema: {e}"))?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| format!("Could not inspect scan history column: {e}"))?
+    };
+    let has_status = columns.iter().any(|name| name == "status");
     if !has_status {
         connection.execute("ALTER TABLE scans ADD COLUMN status TEXT NOT NULL DEFAULT 'Completed'", [])
             .map_err(|e| format!("Could not update scan history schema: {e}"))?;
