@@ -15,6 +15,7 @@ The first milestone includes:
 - IPv4 address and CIDR input, including multiple subnet targets in one scan.
 - Deduplicated target handling for overlapping or repeated ranges, with a 16,384-address aggregate scan ceiling.
 - TCP connection checks against common ports.
+- Optional Nmap enrichment through structured XML parsing, including hostnames, MACs, open ports, service/version details, and OS fingerprint guesses.
 - Multi-source hostname resolution: reverse DNS (PTR) first, followed by a bounded Windows NetBIOS name-table fallback when PTR lookup is unavailable. The UI identifies the source of each resolved name.
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
@@ -36,12 +37,16 @@ The first milestone includes:
 
 The desktop UI submits target ranges to the discovery engine through a provider-neutral request and event contract. The initial provider is the native Rust TCP-connect scanner. The scanner keeps target enumeration, TCP port checks, and local neighbor-cache enrichment as separate responsibilities. Discovered devices use a shared model so future providers can contribute observations without requiring the NOC and inventory views to understand provider-specific output formats.
 
-The provider interface is intentionally small in this first refactoring. WITN currently runs one provider per scan; combining multiple providers will require an explicit event aggregator so progress and completion are reported correctly. Planned providers include additional native host-discovery methods and an optional Nmap adapter that imports structured XML results. Nmap is not currently bundled or invoked.
+The provider interface is intentionally small in this first refactoring. WITN currently runs one provider per scan; combining multiple providers will require an explicit event aggregator so progress and completion are reported correctly. Planned providers include additional native host-discovery methods and an optional Nmap adapter that imports structured XML results. Nmap is an optional external executable. WITN invokes it without a shell, captures XML output, enforces a five-minute timeout, and merges observations into the shared device inventory. Nmap is not bundled or redistributed.
 
 
 Hostname resolution prefers reverse DNS PTR records. On Windows, devices without a PTR record receive a best-effort NetBIOS lookup using nbtstat, with a 1.8-second per-host timeout and no more than 16 concurrent NetBIOS lookups. NetBIOS names may be unavailable when NetBIOS over TCP/IP is disabled, filtered, or unsupported; this fallback does not bypass network controls. A missing name remains explicitly unresolved rather than being guessed from the MAC address.\n\nThe current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
+
+## Optional Nmap service and OS fingerprinting
+
+Install Nmap separately on Windows and ensure nmap.exe is available on PATH. Run the native WITN scan first, then select Nmap enrich to scan the same validated IPv4 targets. WITN uses TCP connect scanning, light service/version detection, OS fingerprinting, and XML output. Nmap runs as a separate process, receives validated CIDR targets as arguments without a shell, and is stopped after five minutes. Imported observations include hostnames, MAC addresses when visible, open TCP ports, service/version strings, and OS guesses with Nmap accuracy values. OS fingerprinting may require elevated privileges and Npcap on Windows; service detection may still work when OS guesses are unavailable. OS results are estimates, not definitive identity. Nmap is separately installed and is not bundled with WITN. Follow organizational software and network policies and scan only authorized ranges.
 
 ## SNMPv3 infrastructure discovery
 
@@ -73,8 +78,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Roadmap
 
-1. Expand the provider-oriented discovery engine with independent host-discovery strategies, configurable TCP/UDP scanning, and service identification.
-2. Add an optional Nmap integration using structured XML import, with licensing and distribution requirements reviewed before bundling or redistribution.
+1. Expand the provider-oriented discovery engine with independent host-discovery strategies and configurable TCP/UDP scanning.
 3. Add vendor connection tests and read-only inventory retrieval for Meraki, Juniper Mist, and Aruba Central.
 4. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
 5. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
