@@ -108,7 +108,8 @@ fn save_report_file(_default_name: &str, _filter_name: &str, _extension: &str, _
     Err("Report file dialogs are currently supported on Windows builds.".into())
 }
 
-fn device_type_label(device: &Device) -> &'static str {
+fn device_type_label(device: &Device) -> &str {
+    if let Some(kind) = device.device_type.as_deref() { return kind; }
     let manufacturer = device.manufacturer.as_deref().unwrap_or("").to_ascii_lowercase();
     let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
@@ -345,11 +346,11 @@ impl WitnApp {
         let query = self.inventory_search.trim().to_lowercase();
         let port_filter = self.inventory_port_filter.trim().parse::<u16>().ok();
         let mut devices: Vec<Device> = self.devices.iter().filter(|device| {
-            let searchable = format!("{} {} {} {} {} {} {} {}",
-                device.ip, device.hostname.as_deref().unwrap_or(""),
+            let searchable = format!("{} {} {} {} {} {} {} {} {} {} {}",
+                device.ip, device.hostname.as_deref().unwrap_or(""), device.hostname_source.as_deref().unwrap_or(""),
                 device.mac_address.as_deref().unwrap_or(""),
-                device.manufacturer.as_deref().unwrap_or(""),
-                device.os_fingerprint.as_deref().unwrap_or(""),
+                device.manufacturer.as_deref().unwrap_or(""), device.device_type.as_deref().unwrap_or(""),
+                device.os_fingerprint.as_deref().unwrap_or(""), device.os_fingerprint_source.as_deref().unwrap_or(""),
                 device.services.join(" "),
                 device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(" "),
                 device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(" ")
@@ -441,6 +442,9 @@ impl WitnApp {
                         existing.udp_responsive_ports.sort_unstable();
                         if device.response_ms.is_some() { existing.response_ms = device.response_ms; }
                         if device.icmp_response_ms.is_some() { existing.icmp_response_ms = device.icmp_response_ms; }
+                        if device.os_fingerprint.is_some() { existing.os_fingerprint = device.os_fingerprint; existing.os_fingerprint_source = device.os_fingerprint_source; existing.os_accuracy = device.os_accuracy; }
+                        if device.device_type.is_some() { existing.device_type = device.device_type; existing.device_type_source = device.device_type_source; }
+                        crate::scanner::enrich_device_identity(existing);
                     } else {
                         self.devices.push(device);
                     }
@@ -455,6 +459,7 @@ impl WitnApp {
                             device.hostname = update.hostname;
                             device.hostname_source = update.hostname_source;
                         }
+                        crate::scanner::enrich_device_identity(device);
                     } else {
                         // A neighbor-cache entry is evidence that a local host
                         // was seen even when it rejected every checked TCP port.
@@ -523,10 +528,13 @@ impl WitnApp {
                     if let Some(existing) = self.devices.iter_mut().find(|device| device.ip == incoming.ip) {
                         if existing.hostname.is_none() && incoming.hostname.is_some() { existing.hostname = incoming.hostname; existing.hostname_source = incoming.hostname_source; }
                         if existing.mac_address.is_none() { existing.mac_address = incoming.mac_address; }
-                        if incoming.os_fingerprint.is_some() { existing.os_fingerprint = incoming.os_fingerprint; existing.os_accuracy = incoming.os_accuracy; }
+                        if existing.manufacturer.is_none() { existing.manufacturer = incoming.manufacturer; }
+                        if incoming.os_fingerprint.is_some() { existing.os_fingerprint = incoming.os_fingerprint; existing.os_fingerprint_source = incoming.os_fingerprint_source; existing.os_accuracy = incoming.os_accuracy; }
+                        if incoming.device_type.is_some() { existing.device_type = incoming.device_type; existing.device_type_source = incoming.device_type_source; }
                         for port in incoming.open_ports { if !existing.open_ports.contains(&port) { existing.open_ports.push(port); } }
                         existing.open_ports.sort_unstable();
                         for service in incoming.services { if !existing.services.contains(&service) { existing.services.push(service); } }
+                        crate::scanner::enrich_device_identity(existing);
                     } else { self.devices.push(incoming); }
                 }
                 self.nmap_notice = Some(format!("Nmap enrichment complete. {count} responsive hosts imported or updated.")); self.nmap_busy = false;
@@ -1652,14 +1660,17 @@ impl eframe::App for WitnApp {
                         }
                         if ui.small_button("Copy all details").clicked() {
                             let details = format!(
-                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nUDP responses: {}\nDetected services: {}\nProbe duration: {}",
+                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nDevice classification: {}\nClassification source: {}\nICMP echo: {}\nOperating system: {}\nOS fingerprint source: {}\nOpen TCP ports: {}\nUDP responses: {}\nDetected services: {}\nProbe duration: {}",
                                 device.ip,
                                 device.hostname.as_deref().unwrap_or("Not resolved"),
                                 device.hostname_source.as_deref().unwrap_or("Unavailable"),
                                 device.mac_address.as_deref().unwrap_or("Unavailable"),
                                 device.manufacturer.as_deref().unwrap_or("Unknown"),
+                                device.device_type.as_deref().unwrap_or("Unclassified"),
+                                device.device_type_source.as_deref().unwrap_or("No classification evidence"),
                                 device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into()),
                                 device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()),
+                                device.os_fingerprint_source.as_deref().unwrap_or("Unavailable"),
                                 if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
                                 if device.udp_responsive_ports.is_empty() { "No protocol-valid UDP response".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
                                 if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") },
@@ -1679,9 +1690,11 @@ impl eframe::App for WitnApp {
                             ("MAC address", device.mac_address.clone().unwrap_or_else(|| "Unavailable".into())),
                             ("Manufacturer", device.manufacturer.clone().unwrap_or_else(|| "Unknown".into())),
                             ("Device classification", device_type_label(&device).into()),
+                            ("Classification source", device.device_type_source.clone().unwrap_or_else(|| "No classification evidence".into())),
                             ("Observation status", device_observation_status(&device).into()),
                             ("ICMP echo", device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into())),
                             ("Operating system", device.os_fingerprint.clone().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or(os)).unwrap_or_else(|| "Not fingerprinted".into())),
+                            ("OS fingerprint source", device.os_fingerprint_source.clone().unwrap_or_else(|| "Unavailable".into())),
                             ("Open TCP ports", if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
                             ("UDP responses", if device.udp_responsive_ports.is_empty() { "No protocol-valid response".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
