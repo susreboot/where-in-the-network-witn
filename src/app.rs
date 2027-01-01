@@ -174,6 +174,23 @@ fn success_surface() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ord
 fn success_border() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(0, 190, 160) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(119, 177, 148) } else { egui::Color32::from_rgb(48, 150, 111) } }
 fn success_text() -> egui::Color32 { if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(133, 255, 220) } else if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 91, 61) } else { egui::Color32::from_rgb(145, 235, 190) } }
 
+fn evidence_legend_item(ui: &mut egui::Ui, color: egui::Color32, diamond: bool, label: &str) {
+    ui.horizontal(|ui| {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
+        let painter = ui.painter();
+        if diamond {
+            let c = rect.center();
+            painter.add(egui::Shape::convex_polygon(
+                vec![c + egui::vec2(0.0, -5.0), c + egui::vec2(5.0, 0.0),
+                     c + egui::vec2(0.0, 5.0), c + egui::vec2(-5.0, 0.0)],
+                color, egui::Stroke::NONE));
+        } else {
+            painter.circle_filled(rect.center(), 4.0, color);
+        }
+        ui.label(egui::RichText::new(label).size(10.0).color(color));
+    });
+}
+
 fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
     let painter = ui.painter();
@@ -621,11 +638,11 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
         .size(10.0).color(muted()));
     ui.horizontal_wrapped(|ui| {
         ui.label(egui::RichText::new("EVIDENCE").size(9.0).strong().color(muted()));
-        ui.colored_label(green(), "● TCP port responded");
-        ui.colored_label(warning(), "● ICMP echo replied");
-        ui.colored_label(cyan(), "● MAC in neighbor cache");
-        ui.colored_label(muted(), "● IP observed only");
-        ui.colored_label(warning(), "◆ Default gateway from routing table");
+        evidence_legend_item(ui, green(), false, "TCP port responded");
+        evidence_legend_item(ui, warning(), false, "ICMP echo replied");
+        evidence_legend_item(ui, cyan(), false, "MAC in neighbor cache");
+        evidence_legend_item(ui, muted(), false, "IP observed only");
+        evidence_legend_item(ui, warning(), true, "Default gateway from routing table");
     });
     ui.add_space(12.0);
     if devices.is_empty() {
