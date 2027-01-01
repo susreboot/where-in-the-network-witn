@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.3.0 preview.
+Early development — v0.4.0 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -18,10 +18,10 @@ The first milestone includes:
 - Independent local ARP/neighbor-cache observations before and after active TCP checks, so a cached local host can appear even when none of the selected TCP ports accepts a connection.
 - Optional Nmap enrichment through structured XML parsing, including hostnames, MACs, open ports, service/version details, and OS fingerprint guesses.
 - Optional UDP discovery for DNS (53) and NTP (123), using small protocol-valid requests and recording only validated responses. UDP is off by default; no response is inconclusive.
-- Multi-source hostname resolution: reverse DNS (PTR) first, followed by a bounded Windows NetBIOS name-table fallback when PTR lookup is unavailable. The UI identifies the source of each resolved name.
+- Multi-source hostname resolution: reverse DNS (PTR) with a bounded two-second lookup, followed by a bounded Windows NetBIOS name-table fallback when PTR lookup is unavailable. Hostnames are normalized and the UI identifies the source of each resolved name.
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
-- Best-effort offline manufacturer identification from a small built-in OUI prefix list.
-- Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
+- Best-effort offline manufacturer identification from an expanded built-in OUI prefix list covering common enterprise and endpoint vendors; unknown and invalid MAC addresses remain unidentified.
+- Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, device type, evidence source, open ports, and probe duration, with optional Nmap service/version, OS fingerprint, and OS-class enrichment.
 - The NOC evidence legend uses egui-drawn vector circles and a diamond for the default gateway marker, avoiding Unicode symbol glyphs that may render inconsistently across Windows fonts.
 - A dedicated NOC workspace with vector-drawn section, metric, and device-evidence icons; scan-derived topology; device counts; scan progress; MAC identification totals; a network asset table; and NOC report CSV, standalone HTML, and PDF export.
 - An inventory device detail panel opened by selecting an IP address, showing available identity, fingerprint, service, port, and probe observations, with copy actions for individual fields, the IP address, and the complete detail record.
@@ -49,9 +49,9 @@ The desktop UI submits target ranges to the discovery engine through a provider-
 The provider interface is intentionally small in this first refactoring. WITN currently runs one native provider per scan; combining multiple native providers will require an explicit event aggregator so progress and completion are reported correctly. Nmap enrichment is implemented as a separate, optional workflow that imports structured XML results into the shared device model. Nmap is an external executable, not bundled or redistributed. WITN invokes it without a shell, captures XML output, limits each run to 1,024 addresses and the top 100 TCP ports, and enforces a five-minute timeout.
 
 
-Hostname resolution prefers reverse DNS PTR records. On Windows, devices without a PTR record receive a best-effort NetBIOS lookup using nbtstat, with a 1.8-second per-host timeout and no more than 16 concurrent NetBIOS lookups. NetBIOS names may be unavailable when NetBIOS over TCP/IP is disabled, filtered, or unsupported; this fallback does not bypass network controls. A missing name remains explicitly unresolved rather than being guessed from the MAC address.
+Hostname resolution prefers reverse DNS PTR records, bounded to two seconds per lookup. On Windows, devices without a usable PTR record receive a best-effort NetBIOS lookup using nbtstat, with a 1.8-second per-host timeout and no more than 16 concurrent NetBIOS lookups. Returned names are normalized (including removal of trailing DNS root dots and rejection of placeholder/IP-literal values). NetBIOS names may be unavailable when NetBIOS over TCP/IP is disabled, filtered, or unsupported; this fallback does not bypass network controls. A missing name remains explicitly unresolved rather than being guessed from the MAC address.
 
-The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
+The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. Optional Nmap results add OS fingerprints and OS-class hints when Nmap can identify them. Without Nmap, WITN applies only narrow port-based OS hints (for example, an RDP response or a combined SMB/RPC port pattern); these are labeled as heuristics and do not carry a confidence percentage. Device-type labels similarly expose their evidence source, such as an OUI vendor match, Nmap OS class, or TCP port/service pattern. A vendor match is a manufacturer hint, not proof of the device's function. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against an expanded but still incomplete built-in OUI prefix list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
@@ -154,7 +154,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Add named TCP port profiles for common endpoints, Windows / SMB, network infrastructure, and web services, while retaining custom TCP port selection.
 - [x] Add optional ICMP echo host discovery with a bounded one-ping probe and distinct response evidence.
 - [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
-- [ ] Improve hostname, OS, MAC, and device-type enrichment using multiple evidence sources.
+- [x] Improve hostname, OS, MAC, and device-type enrichment with bounded PTR/NetBIOS resolution, normalized MAC addresses, expanded offline OUI hints, Nmap OS-class parsing, and clearly sourced port-based heuristics.
 - [ ] Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.
 - [ ] Add reciprocal LLDP validation and CDP where supported.
 
