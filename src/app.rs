@@ -1093,7 +1093,7 @@ impl eframe::App for WitnApp {
                         }
                         if ui.small_button("Copy all details").clicked() {
                             let details = format!(
-                                "IP address: {}\\nHostname: {}\\nHostname source: {}\\nMAC address: {}\\nManufacturer: {}\\nOperating system: {}\\nOpen TCP ports: {}\\nDetected services: {}\\nProbe duration: {}",
+                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}",
                                 device.ip,
                                 device.hostname.as_deref().unwrap_or("Not resolved"),
                                 device.hostname_source.as_deref().unwrap_or("Unavailable"),
@@ -1122,14 +1122,13 @@ impl eframe::App for WitnApp {
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
                             ("Probe duration", device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())),
                         ];
-                        for (index, (label, value)) in rows.into_iter().enumerate() {
+                        for (label, value) in rows {
                             ui.label(egui::RichText::new(label).size(10.5).color(muted()));
                             ui.label(egui::RichText::new(&value).size(11.0).color(white()));
                             if ui.small_button("Copy").clicked() {
                                 ui.ctx().copy_text(value);
                             }
                             ui.end_row();
-                            let _ = index;
                         }
                     });
                     ui.add_space(6.0);
