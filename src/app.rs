@@ -63,7 +63,6 @@ pub fn configure_style(ctx: &egui::Context) {
     style.visuals.extreme_bg_color = if light { egui::Color32::from_rgb(226, 234, 242) } else { egui::Color32::from_rgb(8, 12, 19) };
     style.visuals.faint_bg_color = panel_alt();
     style.visuals.override_text_color = Some(white());
-    style.visuals.text_edit_bg_color = Some(if light { egui::Color32::from_rgb(255, 255, 255) } else { egui::Color32::from_rgb(8, 12, 19) });
     style.visuals.widgets.inactive.fg_stroke.color = white();
     style.visuals.widgets.hovered.fg_stroke.color = white();
     style.visuals.widgets.active.fg_stroke.color = white();
