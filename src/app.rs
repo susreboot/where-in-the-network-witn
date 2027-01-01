@@ -87,7 +87,8 @@ impl WitnApp {
     }
 
     fn poll_scan(&mut self, ctx: &egui::Context) {
-        let Some(receiver) = &self.receiver else { return };
+        let Some(receiver) = self.receiver.take() else { return };
+        let mut keep_receiver = true;
         while let Ok(event) = receiver.try_recv() {
             match event {
                 ScanEvent::Progress { checked, total } => {
@@ -98,14 +99,19 @@ impl WitnApp {
                 ScanEvent::Finished => {
                     self.scanning = false;
                     self.completed = true;
-                    self.receiver = None;
+                    keep_receiver = false;
+                    break;
                 }
                 ScanEvent::Failed(message) => {
                     self.scanning = false;
                     self.error = Some(message);
-                    self.receiver = None;
+                    keep_receiver = false;
+                    break;
                 }
             }
+        }
+        if keep_receiver {
+            self.receiver = Some(receiver);
         }
         if self.scanning { ctx.request_repaint_after(std::time::Duration::from_millis(80)); }
     }
