@@ -781,6 +781,33 @@ impl WitnApp {
 
 impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let shortcuts = ctx.input(|input| {
+            input.modifiers.ctrl && [
+                egui::Key::Num1, egui::Key::Num2, egui::Key::Num3,
+                egui::Key::Num4, egui::Key::Num5,
+            ].iter().any(|key| input.key_pressed(*key))
+        });
+        if shortcuts {
+            let destination = ctx.input(|input| {
+                if input.key_pressed(egui::Key::Num1) { 1 }
+                else if input.key_pressed(egui::Key::Num2) { 2 }
+                else if input.key_pressed(egui::Key::Num3) { 3 }
+                else if input.key_pressed(egui::Key::Num4) { 4 }
+                else { 5 }
+            });
+            self.noc_open = destination == 2;
+            self.history_open = destination == 3;
+            self.help_open = destination == 4;
+            if destination != 5 { self.settings_open = false; }
+            else { self.settings_open = true; }
+            if destination == 3 {
+                self.history_error = None;
+                match crate::history::list_scans() {
+                    Ok(entries) => self.history_entries = entries,
+                    Err(message) => self.history_error = Some(message),
+                }
+            }
+        }
         if !self.preferences_loaded {
             match load_preferences() {
                 Ok(preferences) => {
@@ -837,7 +864,8 @@ impl eframe::App for WitnApp {
             });
         });
 
-        egui::SidePanel::left("sidebar").exact_width(205.0).resizable(false)
+        egui::SidePanel::left("sidebar").default_width(205.0)
+            .width_range(170.0..=250.0).resizable(true)
             .frame(egui::Frame::new().fill(if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { panel() } else if NEON_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(7, 13, 30) } else { egui::Color32::from_rgb(12, 19, 29) })
                 .inner_margin(egui::Margin::same(18)))
             .show(ctx, |ui| {
@@ -879,6 +907,14 @@ impl eframe::App for WitnApp {
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(14.0);
+                ui.label(egui::RichText::new("SHORTCUTS").size(10.0).strong().color(muted()));
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("Ctrl+1  Overview").size(10.0).color(muted()));
+                ui.label(egui::RichText::new("Ctrl+2  NOC").size(10.0).color(muted()));
+                ui.label(egui::RichText::new("Ctrl+3  Scan history").size(10.0).color(muted()));
+                ui.label(egui::RichText::new("Ctrl+4  Help / About").size(10.0).color(muted()));
+                ui.label(egui::RichText::new("Ctrl+5  Settings").size(10.0).color(muted()));
+                ui.add_space(16.0);
                 ui.label(egui::RichText::new("ABOUT WITN").size(10.0).strong().color(muted()));
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new("A clearer view of what's connected to your network.").size(12.0).color(muted()));
@@ -888,8 +924,14 @@ impl eframe::App for WitnApp {
                 });
             });
 
+        let compact_layout = ctx.content_rect().width() < 1050.0;
+        let content_margin = if compact_layout {
+            egui::Margin::symmetric(14, 14)
+        } else {
+            egui::Margin::symmetric(28, 24)
+        };
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
-            .inner_margin(egui::Margin::symmetric(28, 24))).show(ctx, |ui| {
+            .inner_margin(content_margin)).show(ctx, |ui| {
             if self.theme_mode == 2 {
                 let painter = ui.painter();
                 let clip = ui.clip_rect();
