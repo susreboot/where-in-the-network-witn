@@ -75,7 +75,7 @@ impl WitnApp {
                 self.devices.clear();
                 self.error = None;
                 self.checked = 0;
-                self.total = network.hosts().count();
+                self.total = if network.prefix_len() == 32 { 1 } else { network.hosts().count() };
                 self.selected = None;
                 self.completed = false;
                 self.scanning = true;
