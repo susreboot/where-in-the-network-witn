@@ -1300,6 +1300,9 @@ impl eframe::App for WitnApp {
                             .size(10.0).strong().color(if self.scanning { cyan() } else { green() }));
                     });
                 });
+                if let Some(notice) = &self.settings_notice {
+                    ui.label(egui::RichText::new(notice).size(10.5).color(green()));
+                }
                 ui.add_space(18.0);
                 ui.columns(3, |columns| {
                     Self::metric_with_icon(&mut columns[0], 0, "Discovered devices", self.devices.len().to_string(), "Visible to current scan");
