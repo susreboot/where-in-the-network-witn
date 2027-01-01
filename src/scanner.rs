@@ -347,7 +347,7 @@ impl DiscoveryProvider for TcpConnectProvider {
             }
 
             if cancel.load(std::sync::atomic::Ordering::Relaxed) { was_cancelled = true; }
-            if was_cancelled {
+            if was_cancelled || cancel.load(std::sync::atomic::Ordering::Relaxed) {
                 let _ = sender.send(ScanEvent::Cancelled);
                 return;
             }
