@@ -81,14 +81,50 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 Completed native scans are saved locally in a SQLite database under the current Windows user's `%LOCALAPPDATA%/WITN/history.db` folder. The Scan History workspace lists the most recent 500 scans and can reopen a saved device snapshot without rescanning. Active native scans can be cancelled from the scan progress area; outstanding TCP probe tasks are stopped, devices already discovered remain in the current results, and the partial result is saved with a `Cancelled` status. Existing history databases are upgraded automatically to include scan status. Each snapshot stores the original target text, completion timestamp (Unix time), duration, device count, and discovered device fields including hostname, MAC address, manufacturer, and open TCP ports. The current snapshot captures the native scan results; later Nmap enrichment is not yet written back into an existing history record. The database is local to the current user profile; it is not synchronized or transmitted. History is saved after a successful native scan. Historical comparison is available by selecting two saved scans (A and B). WITN compares devices by IP and reports additions, removals, and changes to hostname, MAC address, manufacturer, open TCP ports, OS fingerprint, and detected services. Deletion/retention controls and export remain planned follow-up features.
 
-## Roadmap
+## Development roadmap
 
-1. Complete core application workflows: scan history, historical comparison, cancellation (implemented), inventory search/filter/sort, device details, and CSV export. Scan history now saves completed scan snapshots locally in SQLite and supports comparing two saved runs.
-2. Polish the application experience, persist preferences, and finish usability and help/documentation.
-3. Expand native discovery with configurable TCP/UDP, optional ICMP, improved fingerprinting, and device classification.
-4. Expand SNMPv3 inventory and infrastructure topology, including IP addressing, VLAN/port mapping, and verified reciprocal LLDP links.
-5. Implement read-only integrations for Meraki, Juniper Mist, and Aruba Central, then consider additional vendors.
-6. Add further vendor integrations, NOC monitoring/reporting, scheduled scans, Windows packaging, installer, and automated release builds.
+### Stage 1 — Core application workflows
+- [x] Native IPv4/CIDR scanning and multi-subnet target validation.
+- [x] Discovered-device inventory and scan progress.
+- [x] Scan history with local SQLite snapshots and historical scan comparison.
+- [x] Cancel active scans and retain partial results.
+- [x] Search inventory across IP, hostname, MAC, manufacturer, OS, services, and detected ports.
+- [x] Filter by TCP port, hostname resolution, and presence of open ports.
+- [x] Sort by IP address, hostname, manufacturer, open-port count, or response time.
+- [ ] Device detail view.
+- [ ] Copy device fields and addresses.
+- [ ] CSV inventory and scan-history export.
+- [ ] Basic help/about and troubleshooting.
+
+### Stage 2 — Finish core usability and polish
+- [ ] Persist user preferences, including theme and inventory view settings.
+- [ ] Consistent device classification, status labels, empty states, and error messages.
+- [ ] Review spacing, typography, keyboard navigation, and resizing across workspaces.
+- [ ] Improve topology readability and distinguish observed facts from inferred grouping.
+- [ ] Add history retention and deletion controls.
+
+### Stage 3 — Expand native discovery
+- [ ] Configurable TCP profiles and optional ICMP discovery.
+- [ ] Carefully scoped UDP discovery where useful.
+- [ ] Improve hostname, OS, MAC, and device-type enrichment using multiple evidence sources.
+- [ ] Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.
+- [ ] Add reciprocal LLDP validation and CDP where supported.
+
+### Stage 4 — Read-only network platform integrations
+- [ ] Cisco Meraki Dashboard API connection test and read-only inventory.
+- [ ] Juniper Mist API connection test and read-only inventory.
+- [ ] HPE Aruba Central API connection test and read-only inventory.
+- [ ] Add vendor-specific timeouts, permission guidance, error handling, and credential protection.
+- [ ] Evaluate Cisco Catalyst Center, Fortinet, Palo Alto, Ubiquiti, Ruckus, and Extreme after the first integrations.
+
+### Stage 5 — NOC, reporting, and distribution
+- [ ] Richer operational NOC with device health and availability.
+- [ ] Verified topology, VLAN/subnet context, and infrastructure status.
+- [ ] Scheduled scans, change alerts, and summary reporting.
+- [ ] CSV first, followed by PDF/Excel reporting where useful.
+- [ ] Windows installer, application branding, and signed release workflow.
+
+**Development rule:** finish and verify the simple core workflows before expanding into complex integrations or monitoring. Discovery remains read-only and limited to networks the operator is authorized to assess.
 
 ## Interface themes
 
