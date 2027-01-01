@@ -67,8 +67,12 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let ip = host.descendants().filter(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("ipv4")).find_map(|node| node.attribute("addr").and_then(|value| value.parse::<Ipv4Addr>().ok()));
         let Some(ip) = ip else { continue };
         let hostname = host.descendants().find(|node| node.has_tag_name("hostname")).and_then(|node| node.attribute("name")).and_then(|name| scanner::normalize_hostname(name));
-        let mac_address = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac")).and_then(|node| node.attribute("addr")).and_then(scanner::normalize_mac_address);
-        let manufacturer = mac_address.as_deref().and_then(scanner::manufacturer_for_mac);
+        let mac_node = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac"));
+        let mac_address = mac_node.and_then(|node| node.attribute("addr")).and_then(scanner::normalize_mac_address);
+        let manufacturer = mac_node.and_then(|node| node.attribute("vendor"))
+            .map(str::trim).filter(|vendor| !vendor.is_empty())
+            .map(str::to_string)
+            .or_else(|| mac_address.as_deref().and_then(scanner::manufacturer_for_mac));
         let mut open_ports = Vec::new(); let mut services = Vec::new();
         for port in host.descendants().filter(|node| node.has_tag_name("port")) {
             if !port.children().any(|node| node.has_tag_name("state") && node.attribute("state") == Some("open")) { continue; }
@@ -127,12 +131,12 @@ mod tests {
     }
     #[test]
     fn parses_nmap_os_class_and_identity_sources() {
-        let xml = r#"<nmaprun><host><status state="up"/><address addr="192.168.1.1" addrtype="ipv4"/><address addr="00:05:85:11:22:33" addrtype="mac"/><hostnames><hostname name="router.example.local."/></hostnames><ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port></ports><os><osmatch name="Juniper Junos" accuracy="98"/><osclass type="router" vendor="Juniper" osfamily="Junos" accuracy="98"/></os></host></nmaprun>"#;
+        let xml = r#"<nmaprun><host><status state="up"/><address addr="192.168.1.1" addrtype="ipv4"/><address addr="AA-BB-CC-DD-EE-FF" addrtype="mac" vendor="Juniper Networks"/><hostnames><hostname name="router.example.local."/></hostnames><ports><port protocol="tcp" portid="443"><state state="open"/><service name="https"/></port></ports><os><osmatch name="Juniper Junos" accuracy="98"/><osclass type="router" vendor="Juniper" osfamily="Junos" accuracy="98"/></os></host></nmaprun>"#;
         let devices = parse_xml(xml).expect("valid Nmap XML");
         let item = &devices[0];
         assert_eq!(item.hostname.as_deref(), Some("router.example.local"));
         assert_eq!(item.hostname_source.as_deref(), Some("Nmap hostname"));
-        assert_eq!(item.mac_address.as_deref(), Some("00:05:85:11:22:33"));
+        assert_eq!(item.mac_address.as_deref(), Some("aa:bb:cc:dd:ee:ff"));
         assert_eq!(item.manufacturer.as_deref(), Some("Juniper Networks"));
         assert_eq!(item.os_fingerprint_source.as_deref(), Some("Nmap OS detection"));
         assert_eq!(item.device_type.as_deref(), Some("Network appliance"));
