@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.2.3 preview.
+Early development — v0.2.4 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -21,6 +21,7 @@ The first milestone includes:
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
+- The NOC evidence legend uses egui-drawn vector circles and a diamond for the default gateway marker, avoiding Unicode symbol glyphs that may render inconsistently across Windows fonts.
 - A dedicated NOC workspace with vector-drawn section, metric, and device-evidence icons; scan-derived topology; device counts; scan progress; MAC identification totals; a network asset table; and NOC report CSV, standalone HTML, and PDF export.
 - An inventory device detail panel opened by selecting an IP address, showing available identity, fingerprint, service, port, and probe observations, with copy actions for individual fields, the IP address, and the complete detail record.
 - CSV export for the currently filtered inventory and the most recent 500 saved scan-history entries, including scan metadata and per-device observations.
