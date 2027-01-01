@@ -76,7 +76,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
                 open_ports.push(number);
                 if let Some(service) = port.children().find(|node| node.has_tag_name("service")) {
                     let name = service.attribute("name").unwrap_or("unknown");
-                    let detail = ["product", "version", "extrainfo"].iter().filter_map(|key| service.attribute(key)).collect::<Vec<_>>().join(" ");
+                    let detail = ["product", "version", "extrainfo"].iter().filter_map(|key| service.attribute(*key)).collect::<Vec<_>>().join(" ");
                     let protocol = port.attribute("protocol").unwrap_or("tcp");
                     services.push(if detail.is_empty() { format!("{number}/{protocol}: {name}") } else { format!("{number}/{protocol}: {name} ({detail})") });
                 }
