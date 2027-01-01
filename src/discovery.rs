@@ -30,6 +30,8 @@ pub enum ScanEvent {
 #[derive(Clone, Debug)]
 pub struct DiscoveryRequest {
     pub networks: Vec<Ipv4Net>,
+    /// TCP ports selected for this scan.
+    pub tcp_ports: Vec<u16>,
 }
 
 /// Discovery providers report observations through the same event contract.
@@ -65,8 +67,8 @@ impl DiscoveryEngine {
         self.provider.display_name()
     }
 
-    pub fn start_scan(&self, networks: Vec<Ipv4Net>, sender: Sender<ScanEvent>) {
-        self.provider.start(DiscoveryRequest { networks }, sender);
+    pub fn start_scan(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
+        self.provider.start(request, sender);
     }
 }
 
