@@ -56,11 +56,8 @@ fn save_preferences(preferences: &AppPreferences) -> Result<(), String> {
         .map_err(|error| format!("Could not create preferences directory: {error}"))?;
     let contents = serde_json::to_string_pretty(preferences)
         .map_err(|error| format!("Could not serialize preferences: {error}"))?;
-    let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, contents)
+    std::fs::write(&path, contents)
         .map_err(|error| format!("Could not write preferences: {error}"))?;
-    std::fs::rename(&temporary, &path)
-        .map_err(|error| format!("Could not finalize preferences file: {error}"))?;
     Ok(())
 }
 
