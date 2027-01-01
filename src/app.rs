@@ -5,6 +5,20 @@ use std::{
     sync::{atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver}, Arc},
 };
 
+
+#[cfg(windows)]
+fn save_csv_file(default_name: &str, contents: &str) -> Result<Option<std::path::PathBuf>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter("CSV files", &["csv"])
+        .set_file_name(default_name)
+        .save_file() else {
+            return Ok(None);
+        };
+    std::fs::write(&path, contents)
+        .map_err(|error| format!("Could not save CSV file: {error}"))?;
+    Ok(Some(path))
+}
+
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn bg() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(242, 246, 250) } else { egui::Color32::from_rgb(10, 15, 24) } }
@@ -718,6 +732,16 @@ impl eframe::App for WitnApp {
                         ui.label(egui::RichText::new("Review previous scans saved on this computer.").size(12.0).color(muted()));
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button("Export history CSV").clicked() {
+                            match crate::history::export_history_csv(&self.history_entries) {
+                                Ok(contents) => match save_csv_file("witn-scan-history.csv", &contents) {
+                                    Ok(Some(path)) => self.history_error = Some(format!("Exported scan history to {}.", path.display())),
+                                    Ok(None) => {}
+                                    Err(message) => self.history_error = Some(message),
+                                },
+                                Err(message) => self.history_error = Some(message),
+                            }
+                        }
                         if ui.button("Refresh").clicked() {
                             match crate::history::list_scans() {
                                 Ok(entries) => { self.history_entries = entries; self.history_error = None; }
@@ -1011,6 +1035,14 @@ impl eframe::App for WitnApp {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new("Discovered devices").size(16.0).strong());
                 ui.label(egui::RichText::new(format!("{} shown / {} discovered", visible_devices.len(), self.devices.len())).size(10.0).color(muted()));
+                if ui.button("Export inventory CSV").clicked() {
+                    let contents = crate::history::export_inventory_csv(&visible_devices);
+                    match save_csv_file("witn-inventory.csv", &contents) {
+                        Ok(Some(path)) => self.error = Some(format!("Exported {} device(s) to {}.", visible_devices.len(), path.display())),
+                        Ok(None) => {}
+                        Err(message) => self.error = Some(message),
+                    }
+                }
             });
             ui.add_space(8.0);
 
