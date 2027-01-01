@@ -1038,7 +1038,7 @@ impl eframe::App for WitnApp {
                         }
                     });
                 });
-                ui.add_space(10.0);
+                ui.add_space(16.0);
                 ui.horizontal_wrapped(|ui| {
                     let database_size = crate::history::database_size_bytes().unwrap_or(0);
                     let size_label = if database_size >= 1024 * 1024 {
@@ -1581,7 +1581,7 @@ impl eframe::App for WitnApp {
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
                     draw_icon(ui, 0, cyan());
-                    ui.label(egui::RichText::new("SNMPv3 infrastructure discovery").size(15.0).strong());
+                    ui.label(egui::RichText::new("SNMPv3 infrastructure discovery").size(16.0).strong());
                     ui.label(egui::RichText::new("READ ONLY").size(9.0).strong().color(green()));
                 });
                 ui.label(egui::RichText::new("Query a managed device for its standard system identity. Use an SNMPv3 account configured on that device.")
@@ -1735,7 +1735,7 @@ impl eframe::App for WitnApp {
                                     ui.vertical(|ui| {
                                         ui.label(egui::RichText::new("SETTINGS & INTEGRATIONS").size(10.0).strong().color(cyan()));
                                         ui.add_space(3.0);
-                                        ui.label(egui::RichText::new("Connect WITN to your network platforms").size(20.0).strong().color(white()));
+                                        ui.label(egui::RichText::new("Connect WITN to your network platforms").size(24.0).strong().color(white()));
                                         ui.label(egui::RichText::new("Manage API endpoints and credentials for authorized, read-only inventory access.")
                                             .size(11.0).color(muted()));
                                     });
@@ -1767,7 +1767,7 @@ impl eframe::App for WitnApp {
                                         ui.label(egui::RichText::new("DASHBOARD API").size(9.0).strong().color(cyan()));
                                     });
                                     ui.label(egui::RichText::new("Organization devices, networks, clients, and appliance status.")
-                                        .size(10.0).color(muted()));
+                                        .size(11.0).color(muted()));
                                     ui.add_space(12.0);
                                     ui.label(egui::RichText::new("API key").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.meraki_api_key).password(true)
@@ -1789,7 +1789,7 @@ impl eframe::App for WitnApp {
                                         ui.label(egui::RichText::new("CLOUD API").size(9.0).strong().color(cyan()));
                                     });
                                     ui.label(egui::RichText::new("Wireless, switching, sites, access points, clients, and inventory.")
-                                        .size(10.0).color(muted()));
+                                        .size(11.0).color(muted()));
                                     ui.add_space(12.0);
                                     ui.label(egui::RichText::new("API token").size(10.0).strong().color(muted()));
                                     ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_api_token).password(true)
@@ -1809,7 +1809,7 @@ impl eframe::App for WitnApp {
                                     ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(cyan()));
                                 });
                                 ui.label(egui::RichText::new("Managed access points, switches, gateways, clients, sites, and network health.")
-                                    .size(10.0).color(muted()));
+                                    .size(11.0).color(muted()));
                                 ui.add_space(12.0);
                                 ui.columns(2, |columns| {
                                     columns[0].label(egui::RichText::new("API base URL").size(10.0).strong().color(muted()));
@@ -1860,7 +1860,7 @@ impl eframe::App for WitnApp {
                                     ui.label(egui::RichText::new("WINDOWS CREDENTIAL MANAGER").size(9.0).strong().color(muted()));
                                 });
                                 ui.label(egui::RichText::new("Saved API secrets are protected by the current Windows user profile. WITN does not store them in its own configuration files. Organization IDs and endpoint fields remain in memory for this session.")
-                                    .size(10.5).color(white()));
+                                    .size(11.0).color(white()));
                                 ui.add_space(12.0);
                                 ui.horizontal_wrapped(|ui| {
                                     let save = egui::Button::new(egui::RichText::new("Save credentials").strong().color(
