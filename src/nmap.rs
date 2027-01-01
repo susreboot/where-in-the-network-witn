@@ -66,8 +66,8 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         if host.descendants().any(|node| node.has_tag_name("status") && node.attribute("state") == Some("down")) { continue; }
         let ip = host.descendants().filter(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("ipv4")).find_map(|node| node.attribute("addr").and_then(|value| value.parse::<Ipv4Addr>().ok()));
         let Some(ip) = ip else { continue };
-        let hostname = host.descendants().find(|node| node.has_tag_name("hostname")).and_then(|node| node.attribute("name")).map(str::to_string);
-        let mac_address = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac")).and_then(|node| node.attribute("addr")).map(|value| value.to_ascii_lowercase());
+        let hostname = host.descendants().find(|node| node.has_tag_name("hostname")).and_then(|node| node.attribute("name")).and_then(|name| scanner::normalize_hostname(name));
+        let mac_address = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac")).and_then(|node| node.attribute("addr")).and_then(scanner::normalize_mac_address);
         let manufacturer = mac_address.as_deref().and_then(scanner::manufacturer_for_mac);
         let mut open_ports = Vec::new(); let mut services = Vec::new();
         for port in host.descendants().filter(|node| node.has_tag_name("port")) {
@@ -86,7 +86,30 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let os_match = host.descendants().find(|node| node.has_tag_name("osmatch"));
         let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string);
         let os_accuracy = os_match.and_then(|node| node.attribute("accuracy")).and_then(|value| value.parse::<u8>().ok());
-        devices.push(Device { ip, hostname, hostname_source: Some("Nmap".into()), mac_address, manufacturer, open_ports, response_ms: None, icmp_response_ms: None, udp_responsive_ports: Vec::new(), os_fingerprint, os_accuracy, services });
+        let os_class = host.descendants().find(|node| node.has_tag_name("osclass")).and_then(|node| node.attribute("type"));
+        let mut device = Device {
+            ip, hostname: hostname.clone(),
+            hostname_source: hostname.as_ref().map(|_| "Nmap hostname".into()),
+            mac_address, manufacturer, open_ports, response_ms: None, icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(), os_fingerprint,
+            os_fingerprint_source: os_match.map(|_| "Nmap OS detection".into()),
+            os_accuracy, device_type: None, device_type_source: None, services
+        };
+        scanner::enrich_device_identity(&mut device);
+        if let Some(kind) = os_class {
+            let normalized = match kind.to_ascii_lowercase().as_str() {
+                "router" | "switch" | "firewall" => Some("Network appliance"),
+                "printer" => Some("Printer"),
+                "general purpose" => Some("General-purpose computer"),
+                "specialized" => Some("Specialized device"),
+                _ => None,
+            };
+            if let Some(kind) = normalized {
+                device.device_type = Some(kind.into());
+                device.device_type_source = Some("Nmap OS class".into());
+            }
+        }
+        devices.push(device);
     }
     Ok(devices)
 }
