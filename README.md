@@ -26,7 +26,8 @@ The first milestone includes:
 - Read-only Q-BRIDGE-MIB VLAN discovery: VLAN IDs/names and observed port PVID assignments.
 - Read-only LLDP-MIB neighbor discovery: remote system name/description, remote port, chassis ID, and local receiving port index.
 - A visual LLDP neighborhood view for the currently queried device, including observed local-to-remote port relationships.
-- A centralized settings panel with a session-only Meraki Dashboard API key and organization ID entry point.
+- A centralized integrations settings panel for Cisco Meraki, Juniper Mist, and HPE Aruba Central.
+- Windows Credential Manager storage for Meraki API keys, Juniper Mist API tokens, and Aruba Central OAuth client credentials, with explicit save/load/delete controls.
 - Font-independent vector-drawn interface icons rendered by egui, avoiding missing Unicode icon glyphs.
 
 ## Important discovery limitation
@@ -41,7 +42,15 @@ The initial SNMPv3 panel performs a manual, read-only query against one IP addre
 
 ## Application settings and credentials
 
-The settings panel currently provides a session-only entry point for Meraki Dashboard API credentials. Values are held in application memory and are discarded when WITN closes; they are not yet persisted or used to make API requests. Persistent credential storage using Windows Credential Manager or DPAPI will be implemented before saved credentials or production integrations are enabled. Never use a production API key in this preview build.
+The settings panel includes configuration entry points for Cisco Meraki Dashboard, Juniper Mist, and HPE Aruba Central. On Windows, the credential actions store the following secrets in the current user's Windows Credential Manager using the Rust `keyring` library:
+
+- Meraki Dashboard API key.
+- Juniper Mist API token.
+- Aruba Central OAuth client ID and client secret.
+
+Use **Save credentials securely** to store non-empty secret fields, **Load saved credentials** to retrieve them into the current session, and **Delete saved credentials** to remove the stored entries. Organization IDs, customer/tenant IDs, and API base URLs remain session-only in this milestone. The credential store is scoped to the current Windows user profile; WITN does not place API secrets in its own configuration files or intentionally write them to logs. Access to the Windows account and its credential store remains a security boundary.
+
+These settings do not yet make vendor API requests. The next integration milestone will add connection tests and read-only inventory retrieval with vendor-specific authentication, timeouts, and error handling. Non-Windows builds compile with credential-storage operations reported as unsupported. Do not treat a stored credential as proof that a vendor connection works.
 
 ## Build
 
@@ -57,12 +66,11 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Roadmap
 
-1. Reliable discovery and clear scan-state reporting.
-2. Multi-subnet scanning across directly connected and routed IPv4 networks.
-3. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
-4. Expanded device identification and manufacturer/OUI coverage.
-5. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
-6. CSV export, Windows packaging, installer, icons, and automated release builds.
+1. Add vendor connection tests and read-only inventory retrieval for Meraki, Juniper Mist, and Aruba Central.
+2. Expand SNMPv3 discovery to IP addressing and improve VLAN port membership/interface mapping; add device classification.
+3. Expand infrastructure topology by combining observations from multiple queried devices, verifying reciprocal LLDP links, and distinguishing confirmed links from scan-range groupings.
+4. Add Cisco Catalyst Center, Fortinet, Palo Alto, Ubiquiti, Ruckus, and Extreme integrations where supported APIs and authentication are available.
+5. CSV export, Windows packaging, installer, icons, and automated release builds.
 
 ## Technology
 
