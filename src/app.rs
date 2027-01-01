@@ -90,6 +90,24 @@ fn save_csv_file(_default_name: &str, _contents: &str) -> Result<Option<std::pat
     Err("CSV file dialogs are currently supported on Windows builds.".into())
 }
 
+#[cfg(windows)]
+fn save_report_file(default_name: &str, filter_name: &str, extension: &str, contents: &[u8]) -> Result<Option<std::path::PathBuf>, String> {
+    let Some(path) = rfd::FileDialog::new()
+        .add_filter(filter_name, &[extension])
+        .set_file_name(default_name)
+        .save_file() else {
+            return Ok(None);
+        };
+    std::fs::write(&path, contents)
+        .map_err(|error| format!("Could not save report: {error}"))?;
+    Ok(Some(path))
+}
+
+#[cfg(not(windows))]
+fn save_report_file(_default_name: &str, _filter_name: &str, _extension: &str, _contents: &[u8]) -> Result<Option<std::path::PathBuf>, String> {
+    Err("Report file dialogs are currently supported on Windows builds.".into())
+}
+
 fn device_type_label(device: &Device) -> &'static str {
     let manufacturer = device.manufacturer.as_deref().unwrap_or("").to_ascii_lowercase();
     let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
@@ -1253,11 +1271,27 @@ impl eframe::App for WitnApp {
                         });
                     });
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button("Export NOC report CSV").clicked() {
-                            let status = if self.scanning { "In progress" } else if self.completed { "Completed" } else { "Awaiting scan" };
+                        let status = if self.scanning { "In progress" } else if self.completed { "Completed" } else { "Awaiting scan" };
+                        if ui.button("Export CSV").clicked() {
                             let contents = crate::history::export_noc_csv(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
                             match save_csv_file("witn-noc-report.csv", &contents) {
-                                Ok(Some(path)) => self.notice = Some(format!("NOC report exported to {}", path.display())),
+                                Ok(Some(path)) => self.notice = Some(format!("NOC CSV exported to {}", path.display())),
+                                Ok(None) => {},
+                                Err(message) => self.error = Some(message),
+                            }
+                        }
+                        if ui.button("Export HTML").clicked() {
+                            let contents = crate::history::export_noc_html(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
+                            match save_report_file("witn-noc-report.html", "HTML report", "html", contents.as_bytes()) {
+                                Ok(Some(path)) => self.notice = Some(format!("NOC HTML report exported to {}", path.display())),
+                                Ok(None) => {},
+                                Err(message) => self.error = Some(message),
+                            }
+                        }
+                        if ui.button("Export PDF").clicked() {
+                            let contents = crate::history::export_noc_pdf(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
+                            match save_report_file("witn-noc-report.pdf", "PDF report", "pdf", &contents) {
+                                Ok(Some(path)) => self.notice = Some(format!("NOC PDF report exported to {}", path.display())),
                                 Ok(None) => {},
                                 Err(message) => self.error = Some(message),
                             }
