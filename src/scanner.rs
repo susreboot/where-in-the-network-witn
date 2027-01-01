@@ -84,8 +84,7 @@ fn is_ntp_response(packet: &[u8]) -> bool {
 /// A UDP port is recorded only when a protocol-valid response comes back
 /// from the requested endpoint. No response is classified as unknown, not closed.
 async fn probe_udp_protocol(ip: Ipv4Addr, port: u16) -> bool {
-    let bind_address = if ip.is_unspecified() { "0.0.0.0:0" } else { "0.0.0.0:0" };
-    let Ok(socket) = tokio::net::UdpSocket::bind(bind_address).await else { return false };
+    let Ok(socket) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else { return false };
     let target = SocketAddr::new(IpAddr::V4(ip), port);
     let payload: Vec<u8> = match port {
         53 => dns_probe_packet(),
