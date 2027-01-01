@@ -21,7 +21,7 @@ The first milestone includes:
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
-- A dark graphite interface with cyan accents, more deliberate dashboard spacing, and bottom breathing room on scrollable workspaces.
+- Switchable dark and light themes, with high-contrast surfaces and cyan/teal accents, plus deliberate dashboard spacing.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
 - Read-only retrieval of sysName, sysDescr, sysObjectID, and sysUpTime.
 - Read-only IF-MIB interface inventory using bounded SNMP GETNEXT walks: interface description, MAC address, administrative/operational status, MTU, and reported speed.
@@ -47,7 +47,7 @@ WITN does not claim that a quiet scan proves an address is unused.
 
 The initial SNMPv3 panel performs a manual, read-only query against one IP address using SNMPv3 USM AuthPriv (SHA-256 authentication and AES-128 privacy) on UDP port 161. It retrieves the standard system group values: system name, description, object identifier, and uptime. The UI does not save credentials to disk, and the discovery module exposes GET requests only. Configure a dedicated least-privilege SNMPv3 account on each managed device and ensure UDP/161 is permitted from the workstation. The interface inventory performs bounded GETNEXT walks of standard IF-MIB columns. Some devices restrict table access or omit optional values; missing values are shown as unavailable. Interface speed is the standard ifSpeed value and may be capped at 4,294,967,295 bits per second on interfaces faster than 4 Gbps. VLAN discovery currently reports configured VLAN names and per-port PVID observations where Q-BRIDGE-MIB is exposed; this is not a complete tagged/untagged membership map. LLDP neighbor data is read from LLDP-MIB and is available only when LLDP is enabled and the device exposes the remote systems table. Local port values are reported as interface indexes, not guaranteed friendly interface names. CDP remains future work. Credentials currently exist in application memory while the query runs; secure OS credential storage and memory-hardening are future work.
 
-## Application settings and credentials
+## Appearance\n\nUse the top-bar theme control to switch between dark and light appearance while WITN is running. The default is dark. The selected appearance currently applies to the active session; persistent theme preferences are planned for a later settings-storage milestone.\n\n## Application settings and credentials
 
 The settings panel includes configuration entry points for Cisco Meraki Dashboard, Juniper Mist, and HPE Aruba Central. On Windows, the credential actions store the following secrets in the current user's Windows Credential Manager using the Rust `keyring` library:
 
