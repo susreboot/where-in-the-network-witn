@@ -14,6 +14,44 @@ const MUTED: egui::Color32 = egui::Color32::from_rgb(137, 155, 176);
 const WHITE: egui::Color32 = egui::Color32::from_rgb(232, 240, 248);
 const GREEN: egui::Color32 = egui::Color32::from_rgb(73, 211, 151);
 
+fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
+    let painter = ui.painter();
+    let center = rect.center();
+    let stroke = egui::Stroke::new(1.7, color);
+    match kind {
+        0 => {
+            painter.circle_stroke(center, 3.0, stroke);
+            for offset in [egui::vec2(-6.0, 5.0), egui::vec2(6.0, 5.0)] {
+                painter.line_segment([center + egui::vec2(0.0, 3.0), center + offset], stroke);
+                painter.circle_stroke(center + offset, 2.0, stroke);
+            }
+        }
+        1 => {
+            painter.circle_stroke(center - egui::vec2(2.0, 2.0), 5.0, stroke);
+            painter.line_segment([center + egui::vec2(2.0, 2.0), center + egui::vec2(7.0, 7.0)], stroke);
+        }
+        2 => {
+            painter.circle_stroke(center, 7.0, stroke);
+            painter.line_segment([center, center + egui::vec2(0.0, -4.0)], stroke);
+            painter.line_segment([center, center + egui::vec2(4.0, 2.0)], stroke);
+        }
+        3 => {
+            painter.circle_stroke(center, 7.0, stroke);
+            painter.line_segment([center - egui::vec2(5.0, 0.0), center + egui::vec2(5.0, 0.0)], stroke);
+            painter.line_segment([center - egui::vec2(0.0, 5.0), center + egui::vec2(0.0, 5.0)], stroke);
+        }
+        _ => {
+            painter.line_segment([center - egui::vec2(4.0, 6.0), center + egui::vec2(6.0, 0.0)], stroke);
+            painter.line_segment([center + egui::vec2(6.0, 0.0), center - egui::vec2(4.0, 6.0)], stroke);
+            painter.line_segment([center + egui::vec2(6.0, 0.0), center - egui::vec2(4.0, 6.0)], stroke);
+            painter.line_segment([center - egui::vec2(4.0, 6.0), center - egui::vec2(4.0, 6.0)], stroke);
+            painter.line_segment([center - egui::vec2(4.0, -6.0), center + egui::vec2(6.0, 0.0)], stroke);
+            painter.line_segment([center + egui::vec2(6.0, 0.0), center - egui::vec2(4.0, -6.0)], stroke);
+        }
+    }
+}
+
 pub fn configure_style(ctx: &egui::Context) {
     let mut style = (*ctx.style()).clone();
     style.visuals = egui::Visuals::dark();
@@ -195,7 +233,7 @@ impl eframe::App for WitnApp {
                 .stroke(egui::Stroke::new(1.0, BORDER))
         ).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("◈").size(28.0).strong().color(CYAN));
+                draw_icon(ui, 0, CYAN);
                 ui.vertical(|ui| {
                     ui.label(egui::RichText::new("WITN").size(20.0).strong().color(WHITE));
                     ui.label(egui::RichText::new("WHERE IN THE NETWORK").size(9.0).strong().color(MUTED));
@@ -217,11 +255,11 @@ impl eframe::App for WitnApp {
                 ui.add_space(10.0);
                 ui.label(egui::RichText::new("WORKSPACE").size(10.0).strong().color(MUTED));
                 ui.add_space(12.0);
-                ui.label(egui::RichText::new("▦   Overview").size(13.0).strong().color(CYAN));
+                ui.horizontal(|ui| { draw_icon(ui, 0, CYAN); ui.label(egui::RichText::new("Overview").size(13.0).strong().color(CYAN)); });
                 ui.add_space(10.0);
-                ui.label(egui::RichText::new("⌕   Device discovery").size(13.0).color(WHITE));
+                ui.horizontal(|ui| { draw_icon(ui, 1, WHITE); ui.label(egui::RichText::new("Device discovery").size(13.0).color(WHITE)); });
                 ui.add_space(10.0);
-                ui.label(egui::RichText::new("≡   Scan history").size(13.0).color(MUTED));
+                ui.horizontal(|ui| { draw_icon(ui, 2, MUTED); ui.label(egui::RichText::new("Scan history").size(13.0).color(MUTED)); });
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(14.0);
@@ -262,7 +300,7 @@ impl eframe::App for WitnApp {
             egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("⌁").size(20.0).color(CYAN));
+                    draw_icon(ui, 3, CYAN);
                     ui.label(egui::RichText::new("Start a network scan").size(15.0).strong());
                 });
                 ui.label(egui::RichText::new("Enter an IPv4 address or CIDR range you are authorized to scan.")
@@ -278,7 +316,7 @@ impl eframe::App for WitnApp {
                         .desired_width(390.0)
                         .desired_rows(3));
                     let button = egui::Button::new(
-                        egui::RichText::new(if self.scanning { "Scanning…" } else { "▶  Start scan" })
+                        egui::RichText::new(if self.scanning { "Scanning…" } else { "Start scan" })
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(CYAN).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
@@ -385,7 +423,7 @@ impl eframe::App for WitnApp {
             egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                 .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("◈").size(19.0).color(CYAN));
+                    draw_icon(ui, 0, CYAN);
                     ui.label(egui::RichText::new("SNMPv3 infrastructure discovery").size(15.0).strong());
                     ui.label(egui::RichText::new("READ ONLY").size(9.0).strong().color(GREEN));
                 });
@@ -447,6 +485,27 @@ impl eframe::App for WitnApp {
                         ui.label(egui::RichText::new("Uptime").color(MUTED));
                         ui.label(&info.uptime_ticks);
                         ui.end_row();
+                    });
+                    ui.add_space(12.0);
+                    ui.label(egui::RichText::new(format!("INTERFACES  •  {} discovered", info.interfaces.len()))
+                        .size(10.0).strong().color(CYAN));
+                    egui::ScrollArea::horizontal().max_height(190.0).show(ui, |ui| {
+                        egui::Grid::new("snmp_interfaces").striped(true).spacing([14.0, 7.0]).show(ui, |ui| {
+                            for heading in ["INDEX", "INTERFACE", "MAC ADDRESS", "ADMIN", "OPER", "MTU", "SPEED"] {
+                                ui.label(egui::RichText::new(heading).size(9.0).strong().color(MUTED));
+                            }
+                            ui.end_row();
+                            for interface in &info.interfaces {
+                                ui.label(interface.index.to_string());
+                                ui.label(&interface.description);
+                                ui.label(egui::RichText::new(&interface.mac_address).monospace().size(10.0));
+                                ui.label(&interface.admin_status);
+                                ui.label(&interface.oper_status);
+                                ui.label(&interface.mtu);
+                                ui.label(&interface.speed);
+                                ui.end_row();
+                            }
+                        });
                     });
                 }
                 ui.add_space(5.0);
