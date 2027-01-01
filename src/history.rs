@@ -625,6 +625,19 @@ mod tests {
     }
 
     #[test]
+    fn inventory_csv_includes_device_classification_and_provenance() {
+        let mut item = device([192, 168, 1, 16], vec![445]);
+        item.device_type = Some("Windows / SMB host candidate".into());
+        item.device_type_source = Some("TCP port heuristic".into());
+        item.os_fingerprint = Some("Likely Microsoft Windows".into());
+        item.os_fingerprint_source = Some("TCP port heuristic".into());
+        let csv = export_inventory_csv(&[item]);
+        assert!(csv.lines().next().unwrap().contains("Device type source"));
+        assert!(csv.contains("Windows / SMB host candidate"));
+        assert!(csv.contains("TCP port heuristic"));
+    }
+
+    #[test]
     fn comparison_identifies_added_removed_and_changed_devices() {
         let older = vec![
             device([192, 168, 1, 10], vec![80]),
