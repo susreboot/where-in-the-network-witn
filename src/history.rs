@@ -438,8 +438,8 @@ pub fn export_noc_pdf(
     }
     pages.extend(map_pages);
 
-    let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS","UDP REPLIES"];
-    let widths = [82.0_f32, 105.0, 105.0, 95.0, 65.0, 160.0, 48.0, 48.0, 55.0];
+    let headers = ["IP ADDRESS","HOSTNAME","MAC ADDRESS","MANUFACTURER","DEVICE TYPE","TCP PORTS","OS FINGERPRINT","TCP MS","ICMP MS","UDP REPLIES"];
+    let widths = [75.0_f32, 90.0, 90.0, 80.0, 95.0, 55.0, 110.0, 55.0, 55.0, 55.0];
     let mut asset_chunks: Vec<Vec<&Device>> = devices.chunks(22).map(|chunk| chunk.iter().collect()).collect();
     if asset_chunks.is_empty() { asset_chunks.push(Vec::new()); }
     for (page_index, chunk) in asset_chunks.iter().enumerate() {
