@@ -42,6 +42,77 @@ async fn probe_icmp(ip: Ipv4Addr) -> Option<u128> {
     result.status.success().then(|| started.elapsed().as_millis())
 }
 
+
+const UDP_RESPONSE_TIMEOUT: Duration = Duration::from_millis(700);
+
+fn dns_probe_packet() -> Vec<u8> {
+    let mut packet = vec![
+        0x57, 0x49, // transaction ID
+        0x01, 0x00, // standard query, recursion desired
+        0x00, 0x01, // one question
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    for label in ["witn-probe", "invalid"] {
+        packet.push(label.len() as u8);
+        packet.extend_from_slice(label.as_bytes());
+    }
+    packet.extend_from_slice(&[0x00, 0x00, 0x01, 0x00, 0x01]); // A, IN
+    packet
+}
+
+fn is_dns_response(packet: &[u8]) -> bool {
+    packet.len() >= 12
+        && packet[0] == 0x57
+        && packet[1] == 0x49
+        && packet[2] & 0x80 != 0 // QR: response
+        && u16::from_be_bytes([packet[4], packet[5]]) > 0
+}
+
+fn ntp_probe_packet() -> [u8; 48] {
+    let mut packet = [0u8; 48];
+    packet[0] = 0x23; // LI=0, VN=4, mode=3 (client)
+    packet
+}
+
+fn is_ntp_response(packet: &[u8]) -> bool {
+    if packet.len() < 48 { return false; }
+    let version = (packet[0] >> 3) & 0x07;
+    let mode = packet[0] & 0x07;
+    (3..=4).contains(&version) && matches!(mode, 4 | 5)
+}
+
+/// A UDP port is recorded only when a protocol-valid response comes back
+/// from the requested endpoint. No response is classified as unknown, not closed.
+async fn probe_udp_protocol(ip: Ipv4Addr, port: u16) -> bool {
+    let bind_address = if ip.is_unspecified() { "0.0.0.0:0" } else { "0.0.0.0:0" };
+    let Ok(socket) = tokio::net::UdpSocket::bind(bind_address).await else { return false };
+    let target = SocketAddr::new(IpAddr::V4(ip), port);
+    let payload: Vec<u8> = match port {
+        53 => dns_probe_packet(),
+        123 => ntp_probe_packet().to_vec(),
+        _ => return false,
+    };
+    if socket.send_to(&payload, target).await.is_err() { return false; }
+    let mut buffer = [0u8; 1500];
+    let Ok(Ok((length, source))) = timeout(UDP_RESPONSE_TIMEOUT, socket.recv_from(&mut buffer)).await else {
+        return false;
+    };
+    if source.ip() != IpAddr::V4(ip) || source.port() != port { return false; }
+    match port {
+        53 => is_dns_response(&buffer[..length]),
+        123 => is_ntp_response(&buffer[..length]),
+        _ => false,
+    }
+}
+
+async fn scan_udp_responsive_ports(ip: Ipv4Addr) -> Vec<u16> {
+    let (dns, ntp) = tokio::join!(probe_udp_protocol(ip, 53), probe_udp_protocol(ip, 123));
+    let mut ports = Vec::new();
+    if dns { ports.push(53); }
+    if ntp { ports.push(123); }
+    ports
+}
+
 /// Performs TCP connect checks independently of target enumeration and
 /// host enrichment. A successful connect is evidence that the port accepted
 /// a TCP connection, not a definitive service or version identification.
@@ -277,6 +348,7 @@ impl DiscoveryProvider for TcpConnectProvider {
         let networks = request.networks;
         let ports = request.tcp_ports;
         let icmp_enabled = request.icmp_enabled;
+        let udp_enabled = request.udp_enabled;
         let cancel = request.cancel;
         std::thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
@@ -319,7 +391,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     let _ = sender.send(ScanEvent::DeviceUpdated(Device {
                         ip: *ip, hostname: None, hostname_source: None,
                         manufacturer: manufacturer_for_mac(mac), mac_address: Some(mac.clone()),
-                        open_ports: Vec::new(), response_ms: None, icmp_response_ms: None, os_fingerprint: None,
+                        open_ports: Vec::new(), response_ms: None, icmp_response_ms: None, udp_responsive_ports: Vec::new(), os_fingerprint: None,
                         os_accuracy: None, services: Vec::new(),
                     }));
                 }
@@ -335,15 +407,17 @@ impl DiscoveryProvider for TcpConnectProvider {
                 let netbios_pool = netbios_slots.clone();
                 let selected_ports = ports.clone();
                 let run_icmp = icmp_enabled;
+                let run_udp = udp_enabled;
                 let tx = sender.clone();
                 tasks.spawn(async move {
                     let _permit = permit_pool.acquire_owned().await.ok();
                     let icmp_response_ms = if run_icmp { probe_icmp(ip).await } else { None };
+                    let udp_responsive_ports = if run_udp { scan_udp_responsive_ports(ip).await } else { Vec::new() };
                     let tcp_started = std::time::Instant::now();
                     let open_ports = scan_tcp_ports(ip, &selected_ports, TCP_CONNECT_TIMEOUT).await;
                     let tcp_response_ms = if open_ports.is_empty() { None } else { Some(tcp_started.elapsed().as_millis()) };
 
-                    if !open_ports.is_empty() || icmp_response_ms.is_some() {
+                    if !open_ports.is_empty() || icmp_response_ms.is_some() || !udp_responsive_ports.is_empty() {
                         let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
 
                         let _ = tx.send(ScanEvent::DeviceFound(Device {
@@ -355,6 +429,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                             open_ports,
                             response_ms: tcp_response_ms,
                             icmp_response_ms,
+                            udp_responsive_ports,
                             os_fingerprint: None,
                             os_accuracy: None,
                             services: Vec::new(),
@@ -407,6 +482,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     open_ports: Vec::new(),
                     response_ms: None,
                     icmp_response_ms: None,
+                    udp_responsive_ports: Vec::new(),
                     os_fingerprint: None,
                     os_accuracy: None,
                     services: Vec::new(),
@@ -515,6 +591,26 @@ mod tests {
         assert_eq!(super::manufacturer_for_mac("00:50:56:12:34:56").as_deref(), Some("VMware"));
         assert_eq!(super::manufacturer_for_mac("AA:BB:CC:DD:EE:FF"), None);
     }
+
+
+    #[test]
+    fn validates_dns_and_ntp_protocol_responses() {
+        let mut dns = super::dns_probe_packet();
+        dns[2] = 0x81; // QR response
+        dns[3] = 0x80;
+        dns[5] = 1;
+        assert!(super::is_dns_response(&dns));
+        dns[0] ^= 0xff;
+        assert!(!super::is_dns_response(&dns));
+
+        let mut ntp = [0u8; 48];
+        ntp[0] = 0x24; // VN=4, server mode
+        assert!(super::is_ntp_response(&ntp));
+        ntp[0] = 0x23; // client mode is not a server response
+        assert!(!super::is_ntp_response(&ntp));
+        assert!(!super::is_ntp_response(&ntp[..20]));
+    }
+
 
     #[test]
     fn rejects_invalid_input() {
