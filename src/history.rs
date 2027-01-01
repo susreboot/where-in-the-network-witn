@@ -260,6 +260,7 @@ pub fn export_noc_html(
         for device in members {
             let evidence = if !device.open_ports.is_empty() { ("TCP response", "tcp") }
                 else if device.icmp_response_ms.is_some() { ("ICMP reply", "icmp") }
+                else if !device.udp_responsive_ports.is_empty() { ("DNS / NTP UDP response", "udp") }
                 else if device.mac_address.is_some() { ("MAC observed", "mac") }
                 else { ("IP observed", "ip") };
             map_sections.push_str(&format!(
@@ -324,7 +325,7 @@ h2{{font-size:19px;margin:4px 0 18px}}.metrics{{display:grid;grid-template-colum
 .nodes{{padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}}
 .node{{border:1px solid var(--line);border-radius:7px;padding:11px;min-width:0;background:#fff;break-inside:avoid}}
 .node-top{{display:flex;align-items:center;gap:6px;font-size:12px}}.node-top strong{{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
-.node .dot{{width:9px;height:9px;flex:none;margin:0}}.node .ip{{font:12px Consolas,monospace;color:#087f8c;margin:5px 0}}
+.node .dot{{width:9px;height:9px;flex:none;margin:0}}.node .ip{{font:12px Consolas,monospace;color:#087f8c;margin:5px 0}}.udp{{background:#aa78e6}}
 .node-meta{{font-size:10px;color:var(--muted);overflow-wrap:anywhere;min-height:28px}}
 .node-foot{{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #edf1f4;margin-top:8px;padding-top:7px;font-size:9px;color:#526273}}
 .inventory-page table{{width:100%;border-collapse:collapse;font-size:10px;table-layout:fixed}}
@@ -421,6 +422,7 @@ pub fn export_noc_pdf(
                     let hostname = device.hostname.as_deref().unwrap_or("Unknown device");
                     let evidence = if !device.open_ports.is_empty() { "TCP response" }
                         else if device.icmp_response_ms.is_some() { "ICMP reply" }
+                        else if !device.udp_responsive_ports.is_empty() { "DNS / NTP UDP response" }
                         else if device.mac_address.is_some() { "MAC observed" } else { "IP only" };
                     add(&mut page, x, row_y, 8.0, format!("{}  {}", device.ip, hostname.chars().take(22).collect::<String>()), (30,48,64));
                     add(&mut page, x, row_y-13.0, 7.0, format!("{}  |  {}", evidence, device.mac_address.as_deref().unwrap_or("MAC unavailable")), (100,112,124));
