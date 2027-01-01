@@ -201,8 +201,8 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
         dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
             .filter(|name| !name.trim().is_empty())
     }).await.ok().flatten();
-    if let Some(name) = reverse {
-        return (Some(name), Some("Reverse DNS".to_string()));
+    if let Some(name) = reverse.as_deref().and_then(normalize_hostname) {
+        return (Some(name), Some("Reverse DNS (PTR)".to_string()));
     }
 
     #[cfg(windows)]
@@ -217,7 +217,7 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
         if let Ok(Ok(output)) = output {
             let text = String::from_utf8_lossy(&output.stdout);
             if let Some(name) = parse_netbios_name(&text) {
-                return (Some(name), Some("NetBIOS".to_string()));
+                if let Some(name) = normalize_hostname(&name) { return (Some(name), Some("NetBIOS".to_string())); }
             }
         }
     }
@@ -228,31 +228,114 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
     (None, None)
 }
 
-fn is_mac_address(value: &str) -> bool {
-    let normalized = value.replace('-', ":");
+pub(crate) fn normalize_mac_address(value: &str) -> Option<String> {
+    let normalized = value.trim().replace('-', ":").to_ascii_lowercase();
     let parts: Vec<&str> = normalized.split(':').collect();
-    parts.len() == 6 && parts.iter().all(|part| part.len() == 2 && u8::from_str_radix(part, 16).is_ok())
+    if parts.len() != 6 || !parts.iter().all(|part| part.len() == 2 && u8::from_str_radix(part, 16).is_ok()) {
+        return None;
+    }
+    let octets: Vec<u8> = parts.iter().filter_map(|part| u8::from_str_radix(part, 16).ok()).collect();
+    if octets.iter().all(|octet| *octet == 0)
+        || octets.iter().all(|octet| *octet == 0xff)
+        || octets[0] & 1 == 1
+    {
+        return None;
+    }
+    Some(octets.iter().map(|octet| format!("{octet:02x}")).collect::<Vec<_>>().join(":"))
 }
 
-/// Small offline vendor map. Unknown prefixes remain explicitly unidentified.
+fn is_mac_address(value: &str) -> bool {
+    normalize_mac_address(value).is_some()
+}
+
+/// Offline OUI hints. This deliberately covers common enterprise and endpoint
+/// vendors; it is not a complete IEEE registry and unknown prefixes stay unknown.
 pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
-    let prefix = mac.replace('-', ":").to_ascii_uppercase();
-    let prefix = prefix.get(..8)?;
-    let vendor = match prefix {
-        "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" => "Apple",
-        "00:1B:21" | "3C:97:0E" | "A4:4C:C8" => "Intel",
-        "00:14:22" | "18:DB:F2" | "B8:CA:3A" => "Dell",
-        "00:1E:0B" | "3C:D9:2B" | "9C:8E:99" => "HP",
-        "00:1A:11" | "F4:F5:D8" | "3C:5A:B4" => "Google",
-        "00:26:BB" | "78:1F:DB" | "8C:FA:BA" => "Samsung",
-        "00:1A:A0" | "00:1B:54" | "2C:54:91" => "Cisco",
+    let normalized = normalize_mac_address(mac)?;
+    let prefix = normalized.get(..8)?.to_ascii_uppercase();
+    let vendor = match prefix.as_str() {
+        "00:00:0C" | "00:1A:A0" | "00:1B:54" | "2C:54:91" | "00:1E:BD" | "00:25:45" => "Cisco",
+        "00:05:85" | "00:10:DB" | "00:12:1E" => "Juniper Networks",
+        "00:0B:86" | "24:DE:C6" | "6C:F3:7F" => "HPE Aruba",
+        "00:09:0F" | "70:4C:A5" => "Fortinet",
+        "04:18:D6" | "24:A4:3C" | "68:D7:9A" | "78:8A:20" | "FC:EC:DA" => "Ubiquiti",
+        "00:0C:42" | "2C:C8:1B" => "MikroTik",
+        "50:C7:BF" | "14:CC:20" | "60:32:B1" | "98:DA:C4" => "TP-Link",
+        "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" | "00:03:93" | "00:05:02" | "00:0A:27" | "00:0A:95" | "00:16:CB" => "Apple",
+        "00:1B:21" | "3C:97:0E" | "A4:4C:C8" | "00:02:B3" | "00:13:02" | "8C:EC:4B" => "Intel",
+        "00:14:22" | "18:DB:F2" | "B8:CA:3A" | "F8:BC:12" => "Dell",
+        "00:1E:0B" | "3C:D9:2B" | "9C:8E:99" | "00:21:5A" => "HP",
+        "00:1A:11" | "F4:F5:D8" | "3C:5A:B4" | "94:EB:2C" => "Google",
+        "00:26:BB" | "78:1F:DB" | "8C:FA:BA" | "00:16:32" => "Samsung",
         "00:15:5D" => "Microsoft Hyper-V",
         "00:50:56" | "00:0C:29" => "VMware",
         "B8:27:EB" | "DC:A6:32" | "E4:5F:01" => "Raspberry Pi",
-        "04:18:D6" | "24:A4:3C" | "68:D7:9A" => "Ubiquiti",
         _ => return None,
     };
     Some(vendor.to_string())
+}
+
+fn normalize_hostname(value: &str) -> Option<String> {
+    let name = value.trim().trim_end_matches('.').trim();
+    if name.is_empty() || name.len() > 253 || name.parse::<Ipv4Addr>().is_ok()
+        || name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
+        || name.eq_ignore_ascii_case("localhost")
+    {
+        return None;
+    }
+    Some(name.to_string())
+}
+
+/// Add evidence-based identity hints without converting guesses into confirmed
+/// operating-system or hardware facts.
+pub(crate) fn enrich_device_identity(device: &mut Device) {
+    if let Some(mac) = device.mac_address.as_deref().and_then(normalize_mac_address) {
+        device.mac_address = Some(mac.clone());
+        if device.manufacturer.is_none() {
+            device.manufacturer = manufacturer_for_mac(&mac);
+        }
+    }
+
+    if device.os_fingerprint.is_none()
+        && (device.open_ports.contains(&3389)
+            || (device.open_ports.contains(&445)
+                && (device.open_ports.contains(&135) || device.open_ports.contains(&139))))
+    {
+        device.os_fingerprint = Some("Likely Microsoft Windows (TCP port heuristic)".into());
+        device.os_fingerprint_source = Some("TCP port heuristic".into());
+    }
+
+    let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
+    let vendor = device.manufacturer.as_deref().unwrap_or("").to_ascii_lowercase();
+    let services = device.services.join(" ").to_ascii_lowercase();
+    let ports = &device.open_ports;
+
+    let (kind, source) = if ["cisco", "juniper", "aruba", "fortinet", "ubiquiti", "mikrotik"]
+        .iter().any(|name| vendor.contains(name)) {
+        (Some("Network infrastructure candidate"), Some("MAC vendor"))
+    } else if ports.iter().any(|port| [515, 631, 9100].contains(port))
+        || ["ipp", "printer", "jetdirect"].iter().any(|term| services.contains(term)) {
+        (Some("Printer candidate"), Some("TCP ports / services"))
+    } else if os.contains("router") || os.contains("switch") || os.contains("firewall") {
+        (Some("Network appliance"), Some("Nmap OS fingerprint"))
+    } else if os.contains("windows server") {
+        (Some("Windows server"), Some("OS fingerprint"))
+    } else if os.contains("windows") {
+        (Some("Windows endpoint"), Some("OS fingerprint"))
+    } else if os.contains("linux") || os.contains("unix") || os.contains("freebsd") {
+        (Some("Linux / Unix system"), Some("OS fingerprint"))
+    } else if os.contains("mac os") || os.contains("macos") {
+        (Some("Apple system"), Some("OS fingerprint"))
+    } else if ports.contains(&830) {
+        (Some("Network management endpoint candidate"), Some("TCP port heuristic"))
+    } else if ports.iter().any(|port| [135, 139, 445, 3389, 5985, 5986].contains(port)) {
+        (Some("Windows / SMB host candidate"), Some("TCP port heuristic"))
+    } else {
+        (None, None)
+    };
+
+    device.device_type = kind.map(str::to_string);
+    device.device_type_source = source.map(str::to_string);
 }
 
 
@@ -396,11 +479,14 @@ impl DiscoveryProvider for TcpConnectProvider {
             let neighbors_before = read_arp_cache();
             for (ip, mac) in neighbors_before.iter() {
                 if networks.iter().any(|network| network.contains(ip)) {
-                    let _ = sender.send(ScanEvent::DeviceUpdated(Device {
+                    let mut device = Device {
                         ip: *ip, hostname: None, hostname_source: None,
-                        manufacturer: manufacturer_for_mac(mac), mac_address: Some(mac.clone()),
+                        manufacturer: manufacturer_for_mac(mac), mac_address: normalize_mac_address(mac),
                         open_ports: Vec::new(), response_ms: None, icmp_response_ms: None, udp_responsive_ports: Vec::new(), os_fingerprint: None,
-                        os_accuracy: None, services: Vec::new(),
+                        os_fingerprint_source: None,
+                        os_accuracy: None,
+                        device_type: None,
+                        device_type_source: None, services: Vec::new(),
                     }));
                 }
             }
@@ -428,7 +514,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                     if !open_ports.is_empty() || icmp_response_ms.is_some() || !udp_responsive_ports.is_empty() {
                         let (hostname, hostname_source) = resolve_hostname(ip, netbios_pool).await;
 
-                        let _ = tx.send(ScanEvent::DeviceFound(Device {
+                        let mut device = Device {
                             ip,
                             hostname,
                             hostname_source,
@@ -439,9 +525,14 @@ impl DiscoveryProvider for TcpConnectProvider {
                             icmp_response_ms,
                             udp_responsive_ports,
                             os_fingerprint: None,
+                            os_fingerprint_source: None,
                             os_accuracy: None,
+                            device_type: None,
+                            device_type_source: None,
                             services: Vec::new(),
-                        }));
+                        };
+                        enrich_device_identity(&mut device);
+                        let _ = tx.send(ScanEvent::DeviceFound(device));
                     }
                     let _ = tx.send(ScanEvent::Progress { checked: 1, total });
                 });
@@ -600,6 +691,30 @@ mod tests {
         assert_eq!(super::manufacturer_for_mac("AA:BB:CC:DD:EE:FF"), None);
     }
 
+
+
+    #[test]
+    fn normalizes_and_rejects_invalid_mac_addresses() {
+        assert_eq!(super::normalize_mac_address("AA-BB-CC-DD-EE-FF").as_deref(), Some("aa:bb:cc:dd:ee:ff"));
+        assert_eq!(super::normalize_mac_address("00:00:00:00:00:00"), None);
+        assert_eq!(super::normalize_mac_address("ff:ff:ff:ff:ff:ff"), None);
+        assert_eq!(super::normalize_mac_address("01:00:5e:00:00:01"), None);
+    }
+
+    #[test]
+    fn identifies_additional_enterprise_mac_vendors() {
+        assert_eq!(super::manufacturer_for_mac("00:05:85:11:22:33").as_deref(), Some("Juniper Networks"));
+        assert_eq!(super::manufacturer_for_mac("00:09:0f:11:22:33").as_deref(), Some("Fortinet"));
+        assert_eq!(super::manufacturer_for_mac("00:0b:86:11:22:33").as_deref(), Some("HPE Aruba"));
+        assert_eq!(super::manufacturer_for_mac("50:c7:bf:11:22:33").as_deref(), Some("TP-Link"));
+    }
+
+    #[test]
+    fn hostname_normalization_rejects_placeholders_and_trailing_dot() {
+        assert_eq!(super::normalize_hostname(" server.example.local. ").as_deref(), Some("server.example.local"));
+        assert_eq!(super::normalize_hostname("localhost"), None);
+        assert_eq!(super::normalize_hostname("192.168.1.1"), None);
+    }
 
     #[test]
     fn validates_dns_and_ntp_protocol_responses() {
