@@ -10,6 +10,7 @@ use tokio::{net::TcpStream, task::JoinSet, time::timeout};
 
 const PORTS: &[u16] = &[22, 53, 80, 135, 139, 443, 445, 3389];
 const TCP_CONNECT_TIMEOUT: Duration = Duration::from_millis(450);
+const NETBIOS_LOOKUP_TIMEOUT: Duration = Duration::from_millis(1_800);
 
 /// Performs TCP connect checks independently of target enumeration and
 /// host enrichment. A successful connect is evidence that the port accepted
@@ -54,6 +55,68 @@ fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
         }
     }
     entries
+}
+
+/// Extract a unicast workstation/server name from the standard nbtstat table.
+fn parse_netbios_name(output: &str) -> Option<String> {
+    let mut server_name = None;
+    for line in output.lines() {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 3 || !fields[1].starts_with("<") {
+            continue;
+        }
+        let suffix = fields[1].trim_matches(|ch| ch == '<' || ch == '>');
+        let kind = fields[2].to_ascii_uppercase();
+        if kind != "UNIQUE" {
+            continue;
+        }
+        let candidate = fields[0].trim();
+        if candidate.is_empty() || candidate.eq_ignore_ascii_case("__MSBROWSE__") {
+            continue;
+        }
+        if suffix == "00" {
+            return Some(candidate.to_string());
+        }
+        if suffix == "20" && server_name.is_none() {
+            server_name = Some(candidate.to_string());
+        }
+    }
+    server_name
+}
+
+/// Reverse DNS is preferred. On Windows, use a bounded NetBIOS name-table
+/// query only when no PTR record exists. This is best-effort and may be
+/// unavailable when NetBIOS over TCP/IP is disabled or filtered.
+async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::sync::Semaphore>) -> (Option<String>, Option<String>) {
+    let reverse = tokio::task::spawn_blocking(move || {
+        dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
+            .filter(|name| !name.trim().is_empty())
+    }).await.ok().flatten();
+    if let Some(name) = reverse {
+        return (Some(name), Some("Reverse DNS".to_string()));
+    }
+
+    #[cfg(windows)]
+    {
+        let Ok(_permit) = netbios_slots.acquire().await else { return (None, None) };
+        let output = tokio::time::timeout(
+            NETBIOS_LOOKUP_TIMEOUT,
+            tokio::process::Command::new("nbtstat")
+                .args(["-A", &ip.to_string()])
+                .output()
+        ).await;
+        if let Ok(Ok(output)) = output {
+            let text = String::from_utf8_lossy(&output.stdout);
+            if let Some(name) = parse_netbios_name(&text) {
+                return (Some(name), Some("NetBIOS".to_string()));
+            }
+        }
+    }
+
+    #[cfg(not(windows))]
+    let _ = netbios_slots;
+
+    (None, None)
 }
 
 fn is_mac_address(value: &str) -> bool {
@@ -192,6 +255,7 @@ impl DiscoveryProvider for TcpConnectProvider {
             }
             let mut tasks = JoinSet::new();
             let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(128));
+            let netbios_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(16));
 
             for ip in hosts {
                 let permit_pool = semaphore.clone();
@@ -202,13 +266,12 @@ impl DiscoveryProvider for TcpConnectProvider {
                     let open_ports = scan_tcp_ports(ip, PORTS, TCP_CONNECT_TIMEOUT).await;
 
                     if !open_ports.is_empty() {
-                        let hostname = tokio::task::spawn_blocking(move || {
-                            dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
-                        }).await.ok().flatten();
+                        let (hostname, hostname_source) = resolve_hostname(ip, netbios_slots).await;
 
                         let _ = tx.send(ScanEvent::DeviceFound(Device {
                             ip,
                             hostname,
+                            hostname_source,
                             mac_address: None,
                             manufacturer: None,
                             open_ports,
@@ -235,6 +298,7 @@ impl DiscoveryProvider for TcpConnectProvider {
                 let _ = sender.send(ScanEvent::DeviceUpdated(Device {
                     ip,
                     hostname: None,
+                    hostname_source: None,
                     manufacturer: manufacturer_for_mac(&mac),
                     mac_address: Some(mac),
                     open_ports: Vec::new(),
@@ -289,6 +353,18 @@ mod tests {
         ).expect_err("aggregate target count exceeds scan limit");
         assert!(error.contains("20470 unique addresses"));
         assert!(error.contains("16384"));
+    }
+
+    #[test]
+    fn parses_netbios_workstation_name_and_ignores_group_names() {
+        let output = "Node IpAddress: [192.168.1.20] Scope Id: []\n\n    WLG-STAFF-PC   <00>  UNIQUE      Registered\n    WLG-STAFF      <00>  GROUP       Registered\n    WLG-STAFF-PC   <20>  UNIQUE      Registered";
+        assert_eq!(super::parse_netbios_name(output).as_deref(), Some("WLG-STAFF-PC"));
+    }
+
+    #[test]
+    fn does_not_treat_netbios_group_as_hostname() {
+        let output = "    WLG-STAFF      <00>  GROUP       Registered";
+        assert_eq!(super::parse_netbios_name(output), None);
     }
 
     #[test]
