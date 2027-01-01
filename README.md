@@ -15,7 +15,7 @@ The first milestone includes:
 - IPv4 address and CIDR input, including multiple subnet targets in one scan.
 - Deduplicated target handling for overlapping or repeated ranges, with a 16,384-address aggregate scan ceiling.
 - TCP connection checks against common ports.
-- Reverse DNS hostname lookup when available.
+- Multi-source hostname resolution: reverse DNS (PTR) first, followed by a bounded Windows NetBIOS name-table fallback when PTR lookup is unavailable. The UI identifies the source of each resolved name.
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration.
@@ -39,7 +39,7 @@ The desktop UI submits target ranges to the discovery engine through a provider-
 The provider interface is intentionally small in this first refactoring. WITN currently runs one provider per scan; combining multiple providers will require an explicit event aggregator so progress and completion are reported correctly. Planned providers include additional native host-discovery methods and an optional Nmap adapter that imports structured XML results. Nmap is not currently bundled or invoked.
 
 
-The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
+Hostname resolution prefers reverse DNS PTR records. On Windows, devices without a PTR record receive a best-effort NetBIOS lookup using nbtstat, with a 1.8-second per-host timeout and no more than 16 concurrent NetBIOS lookups. NetBIOS names may be unavailable when NetBIOS over TCP/IP is disabled, filtered, or unsupported; this fallback does not bypass network controls. A missing name remains explicitly unresolved rather than being guessed from the MAC address.\n\nThe current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against a small built-in OUI list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
@@ -88,7 +88,7 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 - snmp2 (SNMPv3 with pure-Rust cryptography)
 - Tokio
 - ipnet
-- Reverse DNS lookup
+- Reverse DNS lookup and Windows NetBIOS fallback
 - Windows ARP cache integration
 
 ## License
