@@ -33,7 +33,7 @@ The initial SNMPv3 panel performs a manual, read-only query against one IP addre
 
 ## Build
 
-Install the stable Rust toolchain, then run:
+Install Rust 1.90 or newer (required by the SNMPv3 library), then run:
 
 ```powershell
 cargo run --release
