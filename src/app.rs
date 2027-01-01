@@ -165,7 +165,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(24.0);
                 ui.separator();
                 ui.add_space(14.0);
-                ui.label(egui::RichText::new("ABOUT WITN").size(10.0).strong().tracking(1.5).color(MUTED));
+                ui.label(egui::RichText::new("ABOUT WITN").size(10.0).strong().color(MUTED));
                 ui.add_space(8.0);
                 ui.label(egui::RichText::new("A clearer view of what's connected to your network.").size(12.0).color(MUTED));
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
@@ -194,7 +194,7 @@ impl eframe::App for WitnApp {
 
             ui.columns(3, |columns| {
                 Self::metric(&mut columns[0], "Devices discovered", self.devices.len().to_string(), "Responding on checked TCP ports");
-                Self::metric(&mut columns[1], "Addresses checked", self.checked.to_string(), if self.total > 0 { format!("of {}", self.total) } else { "No scan run yet" });
+                Self::metric(&mut columns[1], "Addresses checked", self.checked.to_string(), if self.total > 0 { format!("of {}", self.total) } else { "No scan run yet".to_string() });
                 Self::metric(&mut columns[2], "Scan coverage", if self.total > 0 { format!("{:.0}%", self.checked as f32 / self.total as f32 * 100.0) } else { "—".into() }, "Address checks completed");
             });
             ui.add_space(18.0);
