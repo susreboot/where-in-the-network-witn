@@ -107,7 +107,7 @@ pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
 /// ranges are collapsed later when the target IP set is built.
 pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
     let entries: Vec<&str> = input
-        .split(|ch: char| ch == '\\n' || ch == ',' || ch == ';')
+        .split(|ch: char| ch == '\n' || ch == ',' || ch == ';')
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .collect();
@@ -260,7 +260,7 @@ mod tests {
 
     #[test]
     fn accepts_multiple_ranges_separated_by_lines_and_commas() {
-        let networks = super::parse_networks("192.168.1.0/24\\n192.168.2.0/24,192.168.1.0/24")
+        let networks = super::parse_networks("192.168.1.0/24\n192.168.2.0/24,192.168.1.0/24")
             .expect("valid target list");
         assert_eq!(networks.len(), 2);
         assert_eq!(super::target_count(&networks), 508);
@@ -268,13 +268,13 @@ mod tests {
 
     #[test]
     fn rejects_empty_target_list() {
-        assert!(super::parse_networks("  \\n ; , ").is_err());
+        assert!(super::parse_networks("  \n ; , ").is_err());
     }
 
     #[test]
     fn rejects_aggregate_scans_over_limit() {
         let networks = super::parse_networks(
-            "10.0.0.0/20\\n10.0.16.0/20\\n10.0.32.0/20\\n10.0.48.0/20\\n10.0.64.0/20"
+            "10.0.0.0/20\n10.0.16.0/20\n10.0.32.0/20\n10.0.48.0/20\n10.0.64.0/20"
         ).expect("individual ranges valid");
         assert!(super::target_count(&networks) > super::MAX_ADDRESSES_PER_SCAN);
     }
