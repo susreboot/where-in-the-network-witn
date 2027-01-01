@@ -2,7 +2,7 @@ use crate::{credential_store, discovery::{self, Device, DiscoveryRequest, ScanEv
 use eframe::egui;
 use std::{
     net::Ipv4Addr,
-    sync::mpsc::{self, Receiver},
+    sync::{atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver}, Arc},
 };
 
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -108,6 +108,7 @@ pub struct WitnApp {
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
+    scan_cancel: Option<Arc<AtomicBool>>,
     snmp_target: String,
     snmp_username: String,
     snmp_auth_password: String,
@@ -161,11 +162,13 @@ impl WitnApp {
                 self.selected = None;
                 self.completed = false;
                 self.scan_started = Some(std::time::Instant::now());
+                let cancel = Arc::new(AtomicBool::new(false));
+                self.scan_cancel = Some(cancel.clone());
                 self.scanning = true;
                 self.receiver = Some(rx);
                 match scanner::parse_tcp_ports(&self.tcp_ports) {
                     Ok(tcp_ports) => discovery::DiscoveryEngine::default().start_scan(
-                        DiscoveryRequest { networks, tcp_ports }, tx
+                        DiscoveryRequest { networks, tcp_ports, cancel }, tx
                     ),
                     Err(message) => {
                         self.scanning = false;
@@ -175,6 +178,12 @@ impl WitnApp {
                 }
             }
             Err(message) => self.error = Some(message),
+        }
+    }
+
+    fn cancel_scan(&mut self) {
+        if let Some(cancel) = &self.scan_cancel {
+            cancel.store(true, Ordering::Relaxed);
         }
     }
 
@@ -224,9 +233,10 @@ impl WitnApp {
                 }
                 ScanEvent::Finished => {
                     self.scanning = false;
+                    self.scan_cancel = None;
                     self.completed = true;
                     let duration = self.scan_started.take().map(|started| started.elapsed().as_millis()).unwrap_or(0);
-                    match crate::history::save_scan(&self.network, duration, &self.devices) {
+                    match crate::history::save_scan(&self.network, duration, &self.devices, "Completed") {
                         Ok(()) => {
                             self.history_error = None;
                             self.history_entries = crate::history::list_scans().unwrap_or_default();
@@ -236,8 +246,25 @@ impl WitnApp {
                     keep_receiver = false;
                     break;
                 }
+                ScanEvent::Cancelled => {
+                    self.scanning = false;
+                    self.scan_cancel = None;
+                    self.completed = false;
+                    let duration = self.scan_started.take().map(|started| started.elapsed().as_millis()).unwrap_or(0);
+                    match crate::history::save_scan(&self.network, duration, &self.devices, "Cancelled") {
+                        Ok(()) => {
+                            self.history_error = None;
+                            self.history_entries = crate::history::list_scans().unwrap_or_default();
+                        }
+                        Err(message) => self.history_error = Some(message),
+                    }
+                    self.error = Some(format!("Scan cancelled. {} devices retained in the results.", self.devices.len()));
+                    keep_receiver = false;
+                    break;
+                }
                 ScanEvent::Failed(message) => {
                     self.scanning = false;
+                    self.scan_cancel = None;
                     self.error = Some(message);
                     keep_receiver = false;
                     break;
@@ -672,7 +699,7 @@ impl eframe::App for WitnApp {
                         } else {
                             let entries = self.history_entries.clone();
                             egui::Grid::new("scan_history_list").striped(true).spacing([18.0, 10.0]).show(ui, |ui| {
-                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "OPEN", "COMPARE A", "COMPARE B"] {
+                                for heading in ["DATE / TIME", "TARGETS", "DURATION", "DEVICES", "STATUS", "OPEN", "COMPARE A", "COMPARE B"] {
                                     ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                                 }
                                 ui.end_row();
@@ -680,6 +707,7 @@ impl eframe::App for WitnApp {
                                     ui.label(chrono::DateTime::<chrono::Utc>::from_timestamp(entry.scanned_at, 0).map(|value| value.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M:%S").to_string()).unwrap_or_else(|| "Unknown date".to_string()));
                                     ui.label(entry.targets.replace("\n", ", "));
                                     ui.label(format!("{:.1}s", entry.duration_ms as f64 / 1000.0));
+                                    ui.label(egui::RichText::new(&entry.status).color(if entry.status == "Cancelled" { warning() } else { green() }));
                                     ui.label(entry.device_count.to_string());
                                     if ui.button(if self.history_selected == Some(entry.id) { "Opened" } else { "Open" }).clicked() {
                                         match crate::history::load_devices(entry.id) {
@@ -929,9 +957,14 @@ impl eframe::App for WitnApp {
                 }
                 if self.scanning {
                     ui.add_space(12.0);
-                    ui.add(egui::ProgressBar::new(if self.total > 0 { self.checked as f32 / self.total as f32 } else { 0.0 })
-                        .text(format!("Checking addresses  |  {} / {}", self.checked, self.total))
-                        .fill(cyan()));
+                    ui.horizontal(|ui| {
+                        ui.add(egui::ProgressBar::new(if self.total > 0 { self.checked as f32 / self.total as f32 } else { 0.0 })
+                            .text(format!("Checking addresses  |  {} / {}", self.checked, self.total))
+                            .fill(cyan()));
+                        if ui.button(egui::RichText::new("Cancel scan").color(danger())).clicked() {
+                            self.cancel_scan();
+                        }
+                    });
                 }
             });
 
