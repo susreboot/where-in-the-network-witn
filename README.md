@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.2.1 preview.
+Early development — v0.2.2 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -21,7 +21,7 @@ The first milestone includes:
 - Local ARP/neighbor-cache MAC address discovery for hosts on the same Layer-2 segment.
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
-- A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
+- A dedicated NOC workspace with vector-drawn section, metric, and device-evidence icons; scan-derived topology; device counts; scan progress; MAC identification totals; a network asset table; and NOC report CSV export.
 - An inventory device detail panel opened by selecting an IP address, showing available identity, fingerprint, service, port, and probe observations, with copy actions for individual fields, the IP address, and the complete detail record.
 - CSV export for the currently filtered inventory and the most recent 500 saved scan-history entries, including scan metadata and per-device observations.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
@@ -89,7 +89,7 @@ These settings do not yet make vendor API requests. The next integration milesto
 
 ## CSV exports
 
-Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
+Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. The NOC workspace provides **Export NOC report CSV**, which combines scan status, target ranges, checked-address totals, default gateway, device and MAC counts, and the complete NOC asset inventory in one report. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
 
 ## In-app Help / About
 
