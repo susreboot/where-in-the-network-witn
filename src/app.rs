@@ -249,28 +249,28 @@ impl eframe::App for WitnApp {
                                 .show(ui, |ui| {
                                     ui.horizontal_wrapped(|ui| {
                                         ui.label(egui::RichText::new("SUBNET PREVIEW")
-                                            .size(9.0).strong().color(CYAN));
+                                            .size(11.0).strong().color(CYAN));
                                         ui.separator();
                                         ui.label(egui::RichText::new(format!("Network: {}", net.network()))
-                                            .size(10.0).monospace().color(WHITE));
+                                            .size(12.0).monospace().color(WHITE));
                                         ui.label(egui::RichText::new(format!("Broadcast: {}", net.broadcast()))
-                                            .size(10.0).monospace().color(WHITE));
+                                            .size(12.0).monospace().color(WHITE));
                                         ui.label(egui::RichText::new(format!("Host addresses: {host_addresses}"))
-                                            .size(10.0).color(WHITE));
+                                            .size(12.0).color(WHITE));
                                         ui.label(egui::RichText::new(format!("Total IPs: {total_addresses}"))
-                                            .size(10.0).color(WHITE));
+                                            .size(12.0).color(WHITE));
                                     });
                                     if !within_limit {
                                         ui.add_space(4.0);
                                         ui.label(egui::RichText::new("This range exceeds WITN's current 4,096-address scan limit.")
-                                            .size(10.0).color(egui::Color32::from_rgb(255, 183, 102)));
+                                            .size(11.0).color(egui::Color32::from_rgb(255, 183, 102)));
                                     }
                                 });
                         }
                         Err(_) => {
                             ui.add_space(5.0);
                             ui.label(egui::RichText::new("Enter a valid IPv4 address or CIDR range to preview its subnet.")
-                                .size(10.0).color(MUTED));
+                                .size(11.0).color(MUTED));
                         }
                     }
                 }
