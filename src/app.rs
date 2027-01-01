@@ -15,6 +15,8 @@ fn cyan() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Rel
 fn muted() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(91, 108, 126) } else { egui::Color32::from_rgb(137, 155, 176) } }
 fn white() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(27, 39, 52) } else { egui::Color32::from_rgb(232, 240, 248) } }
 fn green() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
+fn danger() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(176, 48, 48) } else { egui::Color32::from_rgb(255, 139, 130) } }
+fn warning() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(156, 91, 24) } else { egui::Color32::from_rgb(255, 183, 102) } }
 
 fn draw_icon(ui: &mut egui::Ui, kind: u8, color: egui::Color32) {
     let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 18.0), egui::Sense::hover());
@@ -726,13 +728,13 @@ impl eframe::App for WitnApp {
                         Err(message) => {
                             ui.add_space(5.0);
                             ui.label(egui::RichText::new(message).size(11.0)
-                                .color(egui::Color32::from_rgb(255, 183, 102)));
+                                .color(warning()));
                         }
                     }
                 }
                 if let Some(message) = &self.error {
                     ui.add_space(7.0);
-                    ui.label(egui::RichText::new(message).size(11.0).color(egui::Color32::from_rgb(255, 139, 130)));
+                    ui.label(egui::RichText::new(message).size(11.0).color(danger()));
                 }
                 if self.scanning {
                     ui.add_space(12.0);
@@ -967,7 +969,7 @@ impl eframe::App for WitnApp {
                                             .corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(9, 5))
                                             .show(ui, |ui| {
                                                 ui.label(egui::RichText::new("LOCAL CREDENTIAL VAULT").size(9.0).strong()
-                                                    .color(egui::Color32::from_rgb(112, 230, 174)));
+                                                    .color(green()));
                                             });
                                     });
                                 });
