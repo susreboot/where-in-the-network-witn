@@ -230,10 +230,6 @@ fn report_map_groups<'a>(devices: &'a [Device], targets: &str) -> Vec<(String, V
     groups
 }
 
-fn html_escape(value: &str) -> String {
-    value.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-        .replace('"', "&quot;").replace('\'', "&#39;")
-}
 
 fn pdf_escape(value: &str) -> String {
     value.chars().map(|ch| match ch {
