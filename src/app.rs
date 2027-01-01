@@ -1275,7 +1275,7 @@ impl eframe::App for WitnApp {
                         if ui.button("Export CSV").clicked() {
                             let contents = crate::history::export_noc_csv(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
                             match save_csv_file("witn-noc-report.csv", &contents) {
-                                Ok(Some(path)) => self.notice = Some(format!("NOC CSV exported to {}", path.display())),
+                                Ok(Some(path)) => self.settings_notice = Some(format!("NOC CSV exported to {}", path.display())),
                                 Ok(None) => {},
                                 Err(message) => self.error = Some(message),
                             }
@@ -1283,7 +1283,7 @@ impl eframe::App for WitnApp {
                         if ui.button("Export HTML").clicked() {
                             let contents = crate::history::export_noc_html(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
                             match save_report_file("witn-noc-report.html", "HTML report", "html", contents.as_bytes()) {
-                                Ok(Some(path)) => self.notice = Some(format!("NOC HTML report exported to {}", path.display())),
+                                Ok(Some(path)) => self.settings_notice = Some(format!("NOC HTML report exported to {}", path.display())),
                                 Ok(None) => {},
                                 Err(message) => self.error = Some(message),
                             }
@@ -1291,7 +1291,7 @@ impl eframe::App for WitnApp {
                         if ui.button("Export PDF").clicked() {
                             let contents = crate::history::export_noc_pdf(&self.devices, &self.network, self.gateway_ip, self.checked, self.total, status);
                             match save_report_file("witn-noc-report.pdf", "PDF report", "pdf", &contents) {
-                                Ok(Some(path)) => self.notice = Some(format!("NOC PDF report exported to {}", path.display())),
+                                Ok(Some(path)) => self.settings_notice = Some(format!("NOC PDF report exported to {}", path.display())),
                                 Ok(None) => {},
                                 Err(message) => self.error = Some(message),
                             }
@@ -1618,7 +1618,7 @@ impl eframe::App for WitnApp {
                         }
                         if ui.small_button("Copy all details").clicked() {
                             let details = format!(
-                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}"
+                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}",
                                 device.ip,
                                 device.hostname.as_deref().unwrap_or("Not resolved"),
                                 device.hostname_source.as_deref().unwrap_or("Unavailable"),
