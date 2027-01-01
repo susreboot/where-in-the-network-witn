@@ -113,6 +113,12 @@ pub struct WitnApp {
     settings_open: bool,
     meraki_api_key: String,
     meraki_organization_id: String,
+    juniper_mist_api_token: String,
+    juniper_mist_org_id: String,
+    aruba_central_base_url: String,
+    aruba_central_client_id: String,
+    aruba_central_client_secret: String,
+    aruba_central_customer_id: String,
     settings_notice: Option<String>,
 }
 
@@ -852,8 +858,67 @@ impl eframe::App for WitnApp {
                     ui.add_space(10.0);
                     egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                         .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(egui::RichText::new("JUNIPER MIST API").size(13.0).strong());
+                                ui.label(egui::RichText::new("CLOUD").size(9.0).strong().color(CYAN));
+                            });
+                            ui.label(egui::RichText::new("Mist-managed wireless, switching, sites, access points, clients, and organization inventory.")
+                                .size(10.0).color(MUTED));
+                            ui.add_space(6.0);
+                            ui.label(egui::RichText::new("API token").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_api_token).password(true)
+                                .hint_text("Mist API token").desired_width(f32::INFINITY));
+                            ui.label(egui::RichText::new("Organization ID").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.juniper_mist_org_id)
+                                .hint_text("Mist organization ID").desired_width(f32::INFINITY));
+                        });
+                    ui.add_space(10.0);
+                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(egui::RichText::new("HPE ARUBA CENTRAL API").size(13.0).strong());
+                                ui.label(egui::RichText::new("CLOUD / ON-PREM").size(9.0).strong().color(CYAN));
+                            });
+                            ui.label(egui::RichText::new("Aruba Central-managed APs, switches, gateways, clients, sites, and network health. Authentication varies by deployment and API generation.")
+                                .size(10.0).color(MUTED));
+                            ui.add_space(6.0);
+                            ui.label(egui::RichText::new("API base URL").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_base_url)
+                                .hint_text("https://<your-central-api-host>").desired_width(f32::INFINITY));
+                            ui.label(egui::RichText::new("Client ID").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_client_id)
+                                .hint_text("OAuth client ID").desired_width(f32::INFINITY));
+                            ui.label(egui::RichText::new("Client secret").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_client_secret).password(true)
+                                .hint_text("OAuth client secret").desired_width(f32::INFINITY));
+                            ui.label(egui::RichText::new("Customer / tenant ID (if required)").size(11.0).color(MUTED));
+                            ui.add(egui::TextEdit::singleline(&mut self.aruba_central_customer_id)
+                                .hint_text("Customer or tenant ID").desired_width(f32::INFINITY));
+                        });
+                    ui.add_space(10.0);
+                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
+                            ui.label(egui::RichText::new("ADDITIONAL CONNECTORS TO ADD").size(11.0).strong().color(CYAN));
+                            ui.add_space(6.0);
+                            for (name, detail) in [
+                                ("Cisco Catalyst Center", "Campus switching, wireless, assurance, and inventory."),
+                                ("Fortinet FortiManager / FortiGate", "Firewall inventory, interfaces, VPN status, and events."),
+                                ("Palo Alto Panorama", "Firewall inventory, device health, and managed network context."),
+                                ("Ubiquiti UniFi", "Gateway, switch, access point, client, and site health."),
+                                ("Ruckus One / SmartZone", "Wireless controller, access point, and client visibility."),
+                                ("ExtremeCloud IQ", "Switching, wireless, client, and site inventory."),
+                            ] {
+                                ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new(name).size(11.0).strong().color(WHITE));
+                                    ui.label(egui::RichText::new(detail).size(10.0).color(MUTED));
+                                });
+                            }
+                        });
+                    ui.add_space(10.0);
+                    egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
+                        .corner_radius(egui::CornerRadius::same(9)).inner_margin(14.0).show(ui, |ui| {
                             ui.label(egui::RichText::new("CREDENTIAL SECURITY").size(11.0).strong().color(CYAN));
-                            ui.label(egui::RichText::new("Credentials entered here are currently held in application memory only. They are not written to disk and will be lost when WITN closes. Secure persistent storage using Windows Credential Manager or DPAPI is planned before enabling saved API credentials.")
+                            ui.label(egui::RichText::new("All integration fields in this build are session-only placeholders. Values remain in application memory, are not sent to vendors, and are lost when WITN closes. Do not enter production credentials yet. Before live connectors are enabled, WITN will add Windows Credential Manager or DPAPI storage, read-only API scopes, connection testing, and vendor-specific authentication.")
                                 .size(10.0).color(MUTED));
                         });
                     ui.add_space(8.0);
