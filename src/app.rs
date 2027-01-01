@@ -17,7 +17,7 @@ fn white() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Re
 fn green() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(20, 126, 86) } else { egui::Color32::from_rgb(73, 211, 151) } }
 fn danger() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(176, 48, 48) } else { egui::Color32::from_rgb(255, 139, 130) } }
 fn warning() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(156, 91, 24) } else { egui::Color32::from_rgb(255, 183, 102) } }
-fn success_surface() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(224, 242, 234) } else { success_surface() } }
+fn success_surface() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(224, 242, 234) } else { egui::Color32::from_rgb(25, 76, 62) } }
 fn success_border() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(119, 177, 148) } else { egui::Color32::from_rgb(48, 150, 111) } }
 fn success_text() -> egui::Color32 { if LIGHT_MODE.load(std::sync::atomic::Ordering::Relaxed) { egui::Color32::from_rgb(15, 91, 61) } else { egui::Color32::from_rgb(145, 235, 190) } }
 
