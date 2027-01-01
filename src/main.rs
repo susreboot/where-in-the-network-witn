@@ -1,6 +1,7 @@
 mod app;
 mod discovery;
 mod scanner;
+mod nmap;
 mod snmp_discovery;
 mod credential_store;
 
