@@ -137,6 +137,8 @@ fn device_observation_status(device: &Device) -> &'static str {
         "TCP response observed"
     } else if device.icmp_response_ms.is_some() {
         "ICMP response observed"
+    } else if !device.udp_responsive_ports.is_empty() {
+        "UDP protocol response observed"
     } else if device.mac_address.is_some() {
         "Neighbor-cache observation"
     } else {
@@ -282,6 +284,7 @@ pub struct WitnApp {
     tcp_ports: String,
     tcp_profile: String,
     icmp_enabled: bool,
+    udp_enabled: bool,
     devices: Vec<Device>,
     receiver: Option<Receiver<ScanEvent>>,
     scanning: bool,
@@ -387,7 +390,7 @@ impl WitnApp {
                 self.receiver = Some(rx);
                 match scanner::parse_tcp_ports(&self.tcp_ports) {
                     Ok(tcp_ports) => discovery::DiscoveryEngine::default().start_scan(
-                        DiscoveryRequest { networks, tcp_ports, icmp_enabled: self.icmp_enabled, cancel }, tx
+                        DiscoveryRequest { networks, tcp_ports, icmp_enabled: self.icmp_enabled, udp_enabled: self.udp_enabled, cancel }, tx
                     ),
                     Err(message) => {
                         self.scanning = false;
@@ -431,6 +434,10 @@ impl WitnApp {
                             if !existing.open_ports.contains(&port) { existing.open_ports.push(port); }
                         }
                         existing.open_ports.sort_unstable();
+                        for port in device.udp_responsive_ports {
+                            if !existing.udp_responsive_ports.contains(&port) { existing.udp_responsive_ports.push(port); }
+                        }
+                        existing.udp_responsive_ports.sort_unstable();
                         if device.response_ms.is_some() { existing.response_ms = device.response_ms; }
                         if device.icmp_response_ms.is_some() { existing.icmp_response_ms = device.icmp_response_ms; }
                     } else {
@@ -1445,6 +1452,9 @@ impl eframe::App for WitnApp {
                 ui.checkbox(&mut self.icmp_enabled, "Enable optional ICMP echo discovery");
                 ui.label(egui::RichText::new("ICMP sends one bounded ping per target. A reply is recorded separately from TCP; no reply does not mean the device is offline.")
                     .size(10.0).color(muted()));
+                ui.checkbox(&mut self.udp_enabled, "Enable optional UDP discovery (DNS 53 / NTP 123)");
+                ui.label(egui::RichText::new("Sends one small DNS query and one NTP client request per target, with a 700 ms response timeout. Only protocol-valid replies are recorded. UDP silence is inconclusive, not proof a port is closed.")
+                    .size(10.0).color(muted()));
                 ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
                     .size(10.0).color(muted()));
                 if let Some(notice) = &self.nmap_notice {
@@ -1638,7 +1648,7 @@ impl eframe::App for WitnApp {
                         }
                         if ui.small_button("Copy all details").clicked() {
                             let details = format!(
-                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nDetected services: {}\nProbe duration: {}",
+                                "IP address: {}\nHostname: {}\nHostname source: {}\nMAC address: {}\nManufacturer: {}\nICMP echo: {}\nOperating system: {}\nOpen TCP ports: {}\nUDP responses: {}\nDetected services: {}\nProbe duration: {}",
                                 device.ip,
                                 device.hostname.as_deref().unwrap_or("Not resolved"),
                                 device.hostname_source.as_deref().unwrap_or("Unavailable"),
@@ -1647,6 +1657,7 @@ impl eframe::App for WitnApp {
                                 device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into()),
                                 device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "Not fingerprinted".into()),
                                 if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
+                                if device.udp_responsive_ports.is_empty() { "No protocol-valid UDP response".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") },
                                 if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") },
                                 device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())
                             );
@@ -1668,6 +1679,7 @@ impl eframe::App for WitnApp {
                             ("ICMP echo", device.icmp_response_ms.map(|ms| format!("Reply received ({ms} ms)")).unwrap_or_else(|| "Not enabled or no reply".into())),
                             ("Operating system", device.os_fingerprint.clone().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or(os)).unwrap_or_else(|| "Not fingerprinted".into())),
                             ("Open TCP ports", if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
+                            ("UDP responses", if device.udp_responsive_ports.is_empty() { "No protocol-valid response".into() } else { device.udp_responsive_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
                             ("Probe duration", device.response_ms.map(|ms| format!("{ms} ms")).unwrap_or_else(|| "Not available".into())),
                         ];
