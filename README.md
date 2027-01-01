@@ -71,6 +71,18 @@ These settings do not yet make vendor API requests. The next integration milesto
 
 Use **Export inventory CSV** above the discovered-device list to export the current view, including active search and filter selections. Use **Export history CSV** in Scan History to export the most recent 500 saved scans. History exports include scan ID, timestamp, targets, duration, completion/cancellation status, device count, and device observations. Fields containing commas, quotes, or line breaks are escaped using standard CSV quoting. Exports are created only when requested and saved to a location chosen in the Windows Save dialog; WITN does not transmit exported data.
 
+## In-app Help / About
+
+The **Help / About** workspace is available from the left navigation. It includes:
+
+- Application identity, package version, and a link to the source repository.
+- A short getting-started guide for targets, TCP ports, scans, and inventory review.
+- Explanations of unknown hostnames, MAC/manufacturer observations, open TCP ports, and topology limitations.
+- Troubleshooting for empty scans, missing Nmap, SNMPv3 timeouts, local scan history, and CSV export failures.
+- An authorized-use reminder describing WITN's limited, read-only discovery scope.
+
+The displayed version is read from the Cargo package version, so it stays aligned with `Cargo.toml`.
+
 ## Build
 
 Install Rust 1.90 or newer (required by the SNMPv3 library), then run:
@@ -100,7 +112,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Select an inventory device to open a detail panel with hostname/source, MAC/manufacturer, OS fingerprint/confidence, open TCP ports, detected services, and probe duration.
 - [x] Copy device fields and addresses, including individual detail values and a complete device summary.
 - [x] Export the current filtered inventory and saved scan history to CSV, including scan status and device observations.
-- [ ] Basic help/about and troubleshooting.
+- [x] In-app Help / About with getting-started guidance, discovery limitations, and troubleshooting.
 
 ### Stage 2 — Finish core usability and polish
 - [ ] Persist user preferences, including theme and inventory view settings.
