@@ -566,7 +566,7 @@ fn detect_default_gateway() -> Option<Ipv4Addr> {
 
 fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str, gateway_ip: Option<Ipv4Addr>) {
     ui.horizontal(|ui| {
-        ui.label(egui::RichText::new("DISCOVERED DEVICE MAP").size(11.0).strong().color(cyan()));
+        ui.label(egui::RichText::new("SCAN-RANGE INVENTORY MAP").size(11.0).strong().color(cyan()));
         ui.label(egui::RichText::new(format!("{} devices", devices.len())).size(10.0).color(muted()));
     });
     if let Some(gateway) = gateway_ip {
@@ -577,8 +577,15 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
     } else {
         ui.label(egui::RichText::new("Default gateway not detected from the active IPv4 routing table.").size(10.0).color(muted()));
     }
-    ui.label(egui::RichText::new("Grouped by scanned subnet. These groupings do not represent confirmed physical connections.")
+    ui.label(egui::RichText::new("Devices are arranged by the CIDR ranges used for this scan. Group membership is inferred from the target range, not a discovered network link.")
         .size(10.0).color(muted()));
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new("EVIDENCE").size(9.0).strong().color(muted()));
+        ui.colored_label(green(), "● TCP port responded");
+        ui.colored_label(cyan(), "● MAC in neighbor cache");
+        ui.colored_label(muted(), "● IP observed only");
+        ui.colored_label(warning(), "◆ Default gateway from routing table");
+    });
     ui.add_space(12.0);
     if devices.is_empty() {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 100.0), egui::Sense::hover());
@@ -639,9 +646,9 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
 
         let header = egui::Rect::from_min_size(group_rect.min + egui::vec2(12.0, 9.0),
             egui::vec2((group_rect.width() - 24.0).max(100.0), 24.0));
-        painter.circle_filled(header.left_center() + egui::vec2(5.0, 0.0), 4.0, cyan());
+        painter.rect_filled(egui::Rect::from_center_size(header.left_center() + egui::vec2(5.0, 0.0), egui::vec2(8.0, 8.0)), egui::CornerRadius::same(1), muted());
         painter.text(header.left_center() + egui::vec2(17.0, 0.0), egui::Align2::LEFT_CENTER,
-            label, egui::FontId::proportional(12.5), white());
+            format!("SCAN RANGE · {label}"), egui::FontId::proportional(11.5), white());
         painter.text(header.right_center(), egui::Align2::RIGHT_CENTER,
             format!("{} HOST{}", members.len(), if members.len() == 1 { "" } else { "S" }),
             egui::FontId::proportional(9.5), cyan());
@@ -655,9 +662,10 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             painter.rect_filled(node, egui::CornerRadius::same(8), panel_alt());
             painter.rect_stroke(node, egui::CornerRadius::same(8),
                 egui::Stroke::new(1.0, border()), egui::StrokeKind::Inside);
+            let evidence_color = if !device.open_ports.is_empty() { green() } else if device.mac_address.is_some() { cyan() } else { muted() };
             painter.rect_filled(
                 egui::Rect::from_min_max(node.left_top(), egui::pos2(node.left() + 3.0, node.bottom())),
-                egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, cyan());
+                egui::CornerRadius { nw: 8, sw: 8, ne: 0, se: 0 }, evidence_color);
 
             let hostname = device.hostname.as_deref().filter(|name| !name.trim().is_empty())
                 .unwrap_or("Unknown device");
@@ -700,8 +708,8 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
 }
 
 fn draw_lldp_topology(ui: &mut egui::Ui, info: &SnmpSystemInfo) {
-    ui.label(egui::RichText::new("OBSERVED LLDP NEIGHBORHOOD").size(10.0).strong().color(cyan()));
-    ui.label(egui::RichText::new("Connections reported by this device. One-sided observations are shown as observed, not independently verified links.")
+    ui.label(egui::RichText::new("DEVICE-REPORTED LLDP NEIGHBORHOOD").size(10.0).strong().color(cyan()));
+    ui.label(egui::RichText::new("Each line represents an LLDP neighbor reported by the queried device. It is not proof of a reciprocal or independently verified link.")
         .size(10.0).color(muted()));
 
     let width = ui.available_width().max(640.0);
