@@ -6,7 +6,7 @@ use std::{
     sync::{atomic::{AtomicBool, Ordering}, mpsc::{self, Receiver}, Arc},
 };
 
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 struct AppPreferences {
     theme_mode: u8,
@@ -14,6 +14,18 @@ struct AppPreferences {
     inventory_port_filter: String,
     inventory_host_filter: String,
     inventory_sort: String,
+}
+
+impl Default for AppPreferences {
+    fn default() -> Self {
+        Self {
+            theme_mode: 0,
+            inventory_search: String::new(),
+            inventory_port_filter: String::new(),
+            inventory_host_filter: "All devices".into(),
+            inventory_sort: "IP address".into(),
+        }
+    }
 }
 
 fn preferences_path() -> Option<std::path::PathBuf> {
@@ -76,6 +88,40 @@ fn save_csv_file(default_name: &str, contents: &str) -> Result<Option<std::path:
 #[cfg(not(windows))]
 fn save_csv_file(_default_name: &str, _contents: &str) -> Result<Option<std::path::PathBuf>, String> {
     Err("CSV file dialogs are currently supported on Windows builds.".into())
+}
+
+fn device_type_label(device: &Device) -> &'static str {
+    let manufacturer = device.manufacturer.as_deref().unwrap_or("").to_ascii_lowercase();
+    let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
+    let services = device.services.join(" ").to_ascii_lowercase();
+
+    if ["cisco", "juniper", "aruba", "hewlett", "hpe", "fortinet", "palo alto", "ubiquiti", "ruckus", "extreme"]
+        .iter().any(|vendor| manufacturer.contains(vendor)) {
+        "Network infrastructure"
+    } else if os.contains("windows") {
+        "Windows system"
+    } else if os.contains("linux") || os.contains("unix") || os.contains("freebsd") {
+        "Linux / Unix system"
+    } else if os.contains("mac os") || os.contains("macos") {
+        "Apple system"
+    } else if device.open_ports.iter().any(|port| [515, 631, 9100].contains(port))
+        || ["ipp", "printer", "jetdirect"].iter().any(|term| services.contains(term)) {
+        "Printer candidate"
+    } else if device.open_ports.iter().any(|port| [135, 139, 445, 3389].contains(port)) {
+        "Windows / SMB candidate"
+    } else {
+        "Unclassified"
+    }
+}
+
+fn device_observation_status(device: &Device) -> &'static str {
+    if !device.open_ports.is_empty() {
+        "TCP response observed"
+    } else if device.mac_address.is_some() {
+        "Neighbor-cache observation"
+    } else {
+        "IP address observed"
+    }
 }
 
 static LIGHT_MODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -1256,7 +1302,7 @@ impl eframe::App for WitnApp {
                 egui::ScrollArea::vertical().max_height(330.0).show(ui, |ui| {
                     egui::Grid::new("devices_grid").striped(true).min_col_width(90.0)
                         .spacing([18.0, 12.0]).show(ui, |ui| {
-                        for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "OS FINGERPRINT", "OPEN TCP PORTS", "SERVICE DETAILS", "PROBE DURATION"] {
+                        for heading in ["IP ADDRESS", "HOSTNAME", "NAME SOURCE", "MAC ADDRESS", "MANUFACTURER", "TYPE / OBSERVATION", "OS FINGERPRINT", "OPEN TCP PORTS", "SERVICE DETAILS", "PROBE DURATION"] {
                             ui.label(egui::RichText::new(heading).size(9.0).strong().color(muted()));
                         }
                         ui.end_row();
@@ -1269,6 +1315,10 @@ impl eframe::App for WitnApp {
                             ui.label(egui::RichText::new(device.mac_address.as_deref().unwrap_or("Unavailable"))
                                 .monospace().size(11.0));
                             ui.label(device.manufacturer.as_deref().unwrap_or("Unknown"));
+                            ui.vertical(|ui| {
+                                ui.label(egui::RichText::new(device_type_label(device)).size(10.5).color(white()));
+                                ui.label(egui::RichText::new(device_observation_status(device)).size(9.0).color(muted()));
+                            });
                             ui.label(device.os_fingerprint.as_deref().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}%)")).unwrap_or_else(|| os.to_string())).unwrap_or_else(|| "-".into()));
                             ui.label(if device.open_ports.is_empty() { "None detected".to_string() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") });
                             ui.label(if device.services.is_empty() { "-".to_string() } else { device.services.join("; ") });
@@ -1330,6 +1380,8 @@ impl eframe::App for WitnApp {
                             ("Hostname source", device.hostname_source.clone().unwrap_or_else(|| "Unavailable".into())),
                             ("MAC address", device.mac_address.clone().unwrap_or_else(|| "Unavailable".into())),
                             ("Manufacturer", device.manufacturer.clone().unwrap_or_else(|| "Unknown".into())),
+                            ("Device classification", device_type_label(&device).into()),
+                            ("Observation status", device_observation_status(&device).into()),
                             ("Operating system", device.os_fingerprint.clone().map(|os| device.os_accuracy.map(|accuracy| format!("{os} ({accuracy}% confidence)")).unwrap_or(os)).unwrap_or_else(|| "Not fingerprinted".into())),
                             ("Open TCP ports", if device.open_ports.is_empty() { "None detected".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ") }),
                             ("Detected services", if device.services.is_empty() { "None detected".into() } else { device.services.join("; ") }),
