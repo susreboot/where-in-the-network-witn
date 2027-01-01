@@ -1,6 +1,6 @@
 use crate::discovery::Device;
 use ipnet::Ipv4Net;
-use std::{net::Ipv4Addr, process::{Command, Stdio}, sync::mpsc::Sender, thread, time::{Duration, Instant}};
+use std::{io::Read, net::Ipv4Addr, process::{Command, Stdio}, sync::mpsc::Sender, thread, time::{Duration, Instant}};
 
 const NMAP_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -9,11 +9,20 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
         let mut command = Command::new("nmap");
         command.args(["-sT", "-sV", "--version-light", "-O", "--osscan-limit", "-Pn", "-T3", "-oX", "-"]);
         for network in &networks { command.arg(network.to_string()); }
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        command.stdout(Stdio::piped()).stderr(Stdio::null());
         let mut child = match command.spawn() {
             Ok(child) => child,
             Err(error) => { let _ = sender.send(Err(format!("Nmap could not be started. Install Nmap and ensure nmap.exe is on PATH. Details: {error}"))); return; }
         };
+        let Some(mut stdout) = child.stdout.take() else {
+            let _ = child.kill();
+            let _ = sender.send(Err("Could not capture Nmap XML output.".into()));
+            return;
+        };
+        let reader = thread::spawn(move || {
+            let mut xml = Vec::new();
+            stdout.read_to_end(&mut xml).map(|_| xml)
+        });
         let started = Instant::now();
         loop {
             match child.try_wait() {
@@ -23,10 +32,21 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
                 Err(error) => { let _ = child.kill(); let _ = sender.send(Err(format!("Could not monitor Nmap: {error}"))); return; }
             }
         }
-        match child.wait_with_output() {
-            Ok(output) if output.status.success() => { let xml = String::from_utf8_lossy(&output.stdout); let _ = sender.send(parse_xml(&xml)); }
-            Ok(output) => { let detail = String::from_utf8_lossy(&output.stderr); let detail = detail.trim(); let message = if detail.is_empty() { format!("Nmap exited with status {}.", output.status) } else { format!("Nmap failed: {}", detail.chars().take(700).collect::<String>()) }; let _ = sender.send(Err(message)); }
-            Err(error) => { let _ = sender.send(Err(format!("Could not collect Nmap output: {error}"))); }
+        let status = match child.wait() {
+            Ok(status) => status,
+            Err(error) => { let _ = sender.send(Err(format!("Could not collect Nmap exit status: {error}"))); return; }
+        };
+        if !status.success() {
+            let _ = sender.send(Err(format!("Nmap exited with status {status}. Check Nmap installation, permissions, and packet-capture support.")));
+            return;
+        }
+        match reader.join() {
+            Ok(Ok(xml)) => {
+                let xml = String::from_utf8_lossy(&xml);
+                let _ = sender.send(parse_xml(&xml));
+            }
+            Ok(Err(error)) => { let _ = sender.send(Err(format!("Could not read Nmap XML output: {error}"))); }
+            Err(_) => { let _ = sender.send(Err("Nmap XML reader stopped unexpectedly.".into())); }
         }
     });
 }
