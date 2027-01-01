@@ -740,7 +740,7 @@ impl eframe::App for WitnApp {
                         if ui.button("Export history CSV").clicked() {
                             match crate::history::export_history_csv(&self.history_entries) {
                                 Ok(contents) => match save_csv_file("witn-scan-history.csv", &contents) {
-                                    Ok(Some(path)) => self.history_error = Some(format!("Exported scan history to {}.", path.display())),
+                                    Ok(Some(path)) => { ui.colored_label(green(), format!("Saved: {}", path.display())); }
                                     Ok(None) => {}
                                     Err(message) => self.history_error = Some(message),
                                 },
@@ -1043,7 +1043,7 @@ impl eframe::App for WitnApp {
                 if ui.button("Export inventory CSV").clicked() {
                     let contents = crate::history::export_inventory_csv(&visible_devices);
                     match save_csv_file("witn-inventory.csv", &contents) {
-                        Ok(Some(path)) => self.error = Some(format!("Exported {} device(s) to {}.", visible_devices.len(), path.display())),
+                        Ok(Some(path)) => { ui.colored_label(green(), format!("Saved: {}", path.display())); }
                         Ok(None) => {}
                         Err(message) => self.error = Some(message),
                     }
