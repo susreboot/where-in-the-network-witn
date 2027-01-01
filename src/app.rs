@@ -14,8 +14,6 @@ struct AppPreferences {
     inventory_port_filter: String,
     inventory_host_filter: String,
     inventory_sort: String,
-    preferences_loaded: bool,
-    last_saved_preferences: Option<AppPreferences>,
 }
 
 fn preferences_path() -> Option<std::path::PathBuf> {
@@ -234,6 +232,8 @@ pub struct WitnApp {
     inventory_port_filter: String,
     inventory_host_filter: String,
     inventory_sort: String,
+    preferences_loaded: bool,
+    last_saved_preferences: Option<AppPreferences>,
 }
 
 impl WitnApp {
