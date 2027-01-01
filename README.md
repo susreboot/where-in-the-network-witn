@@ -22,6 +22,7 @@ The first milestone includes:
 - Best-effort offline manufacturer identification from a small built-in OUI prefix list.
 - Live scan progress and discovered-device results with IP, hostname, MAC, manufacturer, open ports, and probe duration, with optional Nmap service/version and OS fingerprint enrichment.
 - A dedicated NOC workspace with scan-derived topology, device counts, scan progress, MAC identification totals, and a network asset table.
+- An inventory device detail panel opened by selecting an IP address, showing available identity, fingerprint, service, port, and probe observations.
 - A scan-derived device topology map that groups discovered endpoints by the target subnet/range, independently detects and highlights the active IPv4 default gateway when available, and displays open TCP ports as green service badges beneath each device.
 - Switchable dark and light themes with theme-aware navigation, settings surfaces, readable form fields, and high-contrast cyan/teal accents. UI status indicators use text or vector-drawn shapes rather than unsupported Unicode icon glyphs.
 - Manual SNMPv3 AuthPriv system identity queries using SHA-256 and AES-128.
@@ -91,7 +92,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Search inventory across IP, hostname, MAC, manufacturer, OS, services, and detected ports.
 - [x] Filter by TCP port, hostname resolution, and presence of open ports.
 - [x] Sort by IP address, hostname, manufacturer, open-port count, or response time.
-- [ ] Device detail view.
+- [x] Select an inventory device to open a detail panel with hostname/source, MAC/manufacturer, OS fingerprint/confidence, open TCP ports, detected services, and probe duration.
 - [ ] Copy device fields and addresses.
 - [ ] CSV inventory and scan-history export.
 - [ ] Basic help/about and troubleshooting.
