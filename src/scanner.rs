@@ -87,7 +87,7 @@ fn is_ntp_response(packet: &[u8], expected_originate_timestamp: &[u8]) -> bool {
     let mode = packet[0] & 0x07;
     (3..=4).contains(&version)
         && matches!(mode, 4 | 5)
-        && packet[24..32] == *expected_originate_timestamp
+        && &packet[24..32] == expected_originate_timestamp
 }
 
 /// A UDP port is recorded only when a protocol-valid response comes back
