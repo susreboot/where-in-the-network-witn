@@ -87,7 +87,8 @@ Only scan networks and address ranges you own or are explicitly authorized to as
 
 ## Interface themes
 
-- Light and dark themes use egui's supported `Visuals` background and widget styling APIs for consistent text and control contrast across the supported egui version.
+- Light and dark themes use egui's supported `Visuals` background and widget styling APIs.
+- Foreground colors for status, warning, error, and credential indicators adapt to the active theme to maintain readable contrast.
 
 ## Technology
 
