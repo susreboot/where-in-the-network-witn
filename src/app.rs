@@ -120,6 +120,8 @@ pub struct WitnApp {
     aruba_central_client_secret: String,
     aruba_central_customer_id: String,
     settings_notice: Option<String>,
+    gateway_checked: bool,
+    gateway_ip: Option<Ipv4Addr>,
 }
 
 impl WitnApp {
@@ -236,11 +238,36 @@ impl WitnApp {
 
 
 
-fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str) {
+fn detect_default_gateway() -> Option<Ipv4Addr> {
+    // Windows route print exposes the active IPv4 default route. Select the
+    // lowest-metric default route rather than assuming that the gateway is .1.
+    let output = std::process::Command::new("route").args(["print", "-4"]).output().ok()?;
+    if !output.status.success() { return None; }
+    let text = String::from_utf8_lossy(&output.stdout);
+    text.lines().filter_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if fields.len() < 5 || fields[0] != "0.0.0.0" || fields[1] != "0.0.0.0" {
+            return None;
+        }
+        let gateway = fields[2].parse::<Ipv4Addr>().ok()?;
+        let metric = fields[4].parse::<u32>().ok()?;
+        Some((metric, gateway))
+    }).min_by_key(|(metric, _)| *metric).map(|(_, gateway)| gateway)
+}
+
+fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input: &str, gateway_ip: Option<Ipv4Addr>) {
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("DISCOVERED DEVICE MAP").size(11.0).strong().color(CYAN));
         ui.label(egui::RichText::new(format!("{} devices", devices.len())).size(10.0).color(MUTED));
     });
+    if let Some(gateway) = gateway_ip {
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new("DEFAULT GATEWAY").size(10.0).strong().color(MUTED));
+            ui.label(egui::RichText::new(gateway.to_string()).size(18.0).strong().monospace().color(egui::Color32::from_rgb(255, 190, 92)));
+        });
+    } else {
+        ui.label(egui::RichText::new("Default gateway not detected from the active IPv4 routing table.").size(10.0).color(MUTED));
+    }
     ui.label(egui::RichText::new("Grouped by scanned subnet. These groupings do not represent confirmed physical connections.")
         .size(10.0).color(MUTED));
     ui.add_space(12.0);
@@ -277,7 +304,7 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
     let width = ui.available_width().max(420.0);
     let columns = ((width - 28.0) / 246.0).floor().max(1.0) as usize;
     let card_width = ((width - 28.0 - (columns.saturating_sub(1) as f32 * 12.0)) / columns as f32).max(210.0);
-    let card_height = 78.0_f32;
+    let card_height = 104.0_f32;
     let group_gap = 14.0_f32;
     let mut total_height = 8.0_f32;
     let mut layouts = Vec::new();
@@ -335,13 +362,30 @@ fn draw_discovered_topology(ui: &mut egui::Ui, devices: &[Device], network_input
             painter.text(node.left_bottom() + egui::vec2(12.0, -8.0), egui::Align2::LEFT_BOTTOM,
                 identity, egui::FontId::proportional(9.0), MUTED);
 
-            let services = if device.open_ports.is_empty() {
-                "No open TCP ports detected".to_string()
+            if device.open_ports.is_empty() {
+                painter.text(node.left_bottom() + egui::vec2(12.0, -8.0), egui::Align2::LEFT_BOTTOM,
+                    "No open TCP ports detected", egui::FontId::proportional(9.0), MUTED);
             } else {
-                format!("{} TCP service{}", device.open_ports.len(), if device.open_ports.len() == 1 { "" } else { "s" })
-            };
-            painter.text(node.right_bottom() + egui::vec2(-10.0, -8.0), egui::Align2::RIGHT_BOTTOM,
-                services, egui::FontId::proportional(8.5), MUTED);
+                let mut port_x = node.left() + 12.0;
+                let port_y = node.top() + 56.0;
+                for port in &device.open_ports {
+                    let label = port.to_string();
+                    let pill_width = 30.0_f32.max(label.len() as f32 * 7.0 + 12.0);
+                    let pill = egui::Rect::from_min_size(egui::pos2(port_x, port_y), egui::vec2(pill_width, 18.0));
+                    painter.rect_filled(pill, egui::CornerRadius::same(5), egui::Color32::from_rgb(25, 76, 62));
+                    painter.rect_stroke(pill, egui::CornerRadius::same(5),
+                        egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 150, 111)), egui::StrokeKind::Inside);
+                    painter.text(pill.center(), egui::Align2::CENTER_CENTER, label,
+                        egui::FontId::monospace(9.0), egui::Color32::from_rgb(112, 230, 174));
+                    port_x += pill_width + 5.0;
+                    if port_x + 34.0 > node.right() - 8.0 { break; }
+                }
+                if device.open_ports.len() > 1 && port_x > node.right() - 42.0 {
+                    painter.text(node.right_bottom() + egui::vec2(-9.0, -8.0), egui::Align2::RIGHT_BOTTOM,
+                        format!("+{} more", device.open_ports.len().saturating_sub(((node.right() - (node.left() + 12.0)) / 38.0) as usize)),
+                        egui::FontId::proportional(8.0), egui::Color32::from_rgb(112, 230, 174));
+                }
+            }
         }
     }
 }
@@ -423,6 +467,10 @@ impl eframe::App for WitnApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_scan(ctx);
         self.poll_snmp(ctx);
+        if !self.gateway_checked {
+            self.gateway_ip = detect_default_gateway();
+            self.gateway_checked = true;
+        }
 
         egui::TopBottomPanel::top("topbar").frame(
             egui::Frame::new().fill(PANEL).inner_margin(egui::Margin::symmetric(24, 15))
@@ -504,7 +552,7 @@ impl eframe::App for WitnApp {
                 ui.add_space(18.0);
                 egui::Frame::new().fill(PANEL).stroke(egui::Stroke::new(1.0, BORDER))
                     .corner_radius(egui::CornerRadius::same(12)).inner_margin(18.0).show(ui, |ui| {
-                        draw_discovered_topology(ui, &self.devices, &self.network);
+                        draw_discovered_topology(ui, &self.devices, &self.network, self.gateway_ip);
                     });
                 ui.add_space(18.0);
                 ui.label(egui::RichText::new("NETWORK ASSETS").size(10.0).strong().color(CYAN));
