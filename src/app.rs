@@ -924,14 +924,8 @@ impl eframe::App for WitnApp {
                 });
             });
 
-        let compact_layout = ctx.content_rect().width() < 1050.0;
-        let content_margin = if compact_layout {
-            egui::Margin::symmetric(14, 14)
-        } else {
-            egui::Margin::symmetric(28, 24)
-        };
         egui::CentralPanel::default().frame(egui::Frame::new().fill(bg())
-            .inner_margin(content_margin)).show(ctx, |ui| {
+            .inner_margin(egui::Margin::symmetric(18, 16))).show(ctx, |ui| {
             if self.theme_mode == 2 {
                 let painter = ui.painter();
                 let clip = ui.clip_rect();
