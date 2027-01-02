@@ -102,7 +102,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         scanner::enrich_device_identity(&mut device);
         if let Some(kind) = os_class {
             let normalized = match kind.to_ascii_lowercase().as_str() {
-                "router" | "switch" | "firewall" => Some("Network appliance"),
+                "router" | "switch" | "firewall" | "wap" | "bridge" => Some("Network appliance"),
                 "printer" => Some("Printer"),
                 "specialized" => Some("Specialized device"),
                 _ => None,
