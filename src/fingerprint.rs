@@ -255,10 +255,7 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
     }
     if port == 445 {
         if let Some(dialect) = smb2_dialect(&bytes) {
-            return Some((
-                format!("445/tcp: SMB2/SMB3 (dialect {dialect})"),
-                None,
-            ));
+            return Some((format!("445/tcp: SMB2/SMB3 (dialect {dialect})"), None));
         }
         return Some((
             "445/tcp: SMB service (response received; dialect not identified)".into(),
