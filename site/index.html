@@ -317,7 +317,8 @@ footer a { color: var(--accent); text-decoration: none; }
         <p class="sub">
           WITN takes a look at your network - the laptops, printers, servers, cameras,
           and Wi-Fi gear around you - and tells you what is there, in plain language.
-          No networking degree needed.
+          The desktop application is written in Rust, with its network discovery and
+          fingerprinting components written in Blood.
         </p>
         <div>
           <a class="cta" href="https://github.com/susreboot/where-in-the-network-witn">View on GitHub</a>
@@ -376,8 +377,8 @@ footer a { color: var(--accent); text-decoration: none; }
           <p>Every network device carries a unique hardware address. WITN matches it against a built-in manufacturer list and can tell you, for example, "that one is a Dell."</p>
         </article>
         <article class="card">
-          <h3>Add detail with Nmap (optional)</h3>
-          <p>If you have the free tool Nmap installed, WITN can import its extra findings - which digital doors (ports) are open, what services are behind them, and even a guess at the operating system.</p>
+          <h3>Understand what devices are running</h3>
+          <p>WITN's native network engine identifies services listening on open ports, gathers product and version details when available, and builds evidence-based operating-system and device-class hints.</p>
         </article>
         <article class="card">
           <h3>Ask your network gear directly</h3>
@@ -440,14 +441,20 @@ footer a { color: var(--accent); text-decoration: none; }
     </section>
 
     <section id="infrastructure">
-      <h2>Going deeper (optional)</h2>
-      <p class="lede">Want more detail? WITN can layer extra answers on top of a normal scan.</p>
+      <h2>Native device intelligence</h2>
+      <p class="lede">WITN's native discovery engine is being expanded to turn basic network observations into useful, evidence-based information about the devices on your network.</p>
       <div class="grid">
         <article class="card">
-          <h3>Nmap results</h3>
-          <p>Nmap is a free, widely used scanner. If you install it yourself, WITN can import
-          its findings - open ports, services, and an operating-system guess - for up to
-          1,024 addresses at a time.</p>
+          <h3>Operating-system detection</h3>
+          <p>Native fingerprinting is being developed to identify operating-system families and likely device platforms, with confidence scores and clear indications of the evidence behind each result.</p>
+        </article>
+        <article class="card">
+          <h3>Service and version detection</h3>
+          <p>WITN is expanding beyond open-port checks to identify the services actually listening, including product names, version information, and additional protocol details when they can be established.</p>
+        </article>
+        <article class="card">
+          <h3>Host enrichment and classification</h3>
+          <p>WITN combines hostname resolution, MAC address manufacturer information, and observed network behavior to build a more useful device profile. Classifications remain evidence-based, with their source and confidence made clear.</p>
         </article>
         <article class="card">
           <h3>Switch and Wi-Fi questions</h3>
@@ -561,8 +568,10 @@ cd where-in-the-network-witn</code></pre>
         causes are an old Rust install, PowerShell not being restarted after installing
         Rust, or running the command from the wrong folder.
       </div>
+      <p class="lede">WITN's desktop application is written in Rust. The network discovery and fingerprinting components are written in Blood.</p>
       <div class="chips build-chips">
         <span class="chip">Rust</span>
+        <span class="chip">Blood (network discovery &amp; fingerprinting)</span>
         <span class="chip">egui / eframe</span>
         <span class="chip">snmp2 (SNMPv3)</span>
         <span class="chip">Tokio</span>
