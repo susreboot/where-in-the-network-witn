@@ -68,8 +68,8 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         let Some(ip) = ip else { continue };
         let hostname = host.descendants().find(|node| node.has_tag_name("hostname")).and_then(|node| node.attribute("name")).and_then(|name| scanner::normalize_hostname(name));
         let mac_node = host.descendants().find(|node| node.has_tag_name("address") && node.attribute("addrtype") == Some("mac"));
-        let mac_address = mac_node.and_then(|node| node.attribute("addr")).and_then(scanner::normalize_mac_address);
-        let manufacturer = mac_node.and_then(|node| node.attribute("vendor"))
+        let mac_address = mac_node.as_ref().and_then(|node| node.attribute("addr")).and_then(scanner::normalize_mac_address);
+        let manufacturer = mac_node.as_ref().and_then(|node| node.attribute("vendor"))
             .map(str::trim).filter(|vendor| !vendor.is_empty())
             .map(str::to_string)
             .or_else(|| mac_address.as_deref().and_then(scanner::manufacturer_for_mac));
@@ -89,20 +89,20 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         open_ports.sort_unstable(); open_ports.dedup();
         let os_match = host.descendants().find(|node| node.has_tag_name("osmatch"));
         let os_class_node = host.descendants().find(|node| node.has_tag_name("osclass"));
-        let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string)
+        let os_fingerprint = os_match.as_ref().and_then(|node| node.attribute("name")).map(str::to_string)
             .or_else(|| {
                 let parts = ["vendor", "osfamily", "osgen"].iter()
-                    .filter_map(|key| os_class_node.and_then(|node| node.attribute(*key)))
+                    .filter_map(|key| os_class_node.as_ref().and_then(|node| node.attribute(*key)))
                     .filter(|value| !value.trim().is_empty())
                     .collect::<Vec<_>>();
                 if parts.is_empty() { None } else { Some(parts.join(" ")) }
             });
-        let os_accuracy = os_match.and_then(|node| node.attribute("accuracy"))
-            .or_else(|| os_class_node.and_then(|node| node.attribute("accuracy")))
+        let os_accuracy = os_match.as_ref().and_then(|node| node.attribute("accuracy"))
+            .or_else(|| os_class_node.as_ref().and_then(|node| node.attribute("accuracy")) )
             .and_then(|value| value.parse::<u8>().ok());
         let os_fingerprint_source = if os_match.is_some() { Some("Nmap OS detection".into()) }
             else if os_class_node.is_some() { Some("Nmap OS class".into()) } else { None };
-        let os_class = os_class_node.and_then(|node| node.attribute("type"));
+        let os_class = os_class_node.as_ref().and_then(|node| node.attribute("type"));
         let mut device = Device {
             ip, hostname: hostname.clone(),
             hostname_source: hostname.as_ref().map(|_| "Nmap hostname".into()),
