@@ -271,6 +271,8 @@ pub fn export_noc_html(
                 device.ip,
                 html_escape(device.manufacturer.as_deref().unwrap_or("Manufacturer unknown")),
                 html_escape(device.mac_address.as_deref().unwrap_or("MAC unavailable")),
+                html_escape(device.device_type.as_deref().unwrap_or("Unclassified")),
+                html_escape(device.device_type_source.as_deref().unwrap_or("no source")),
                 evidence.0,
                 if device.open_ports.is_empty() { "No TCP ports".into() } else { format!("TCP {}", device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")) }
             ));
@@ -459,7 +461,7 @@ pub fn export_noc_pdf(
                 device.hostname.as_deref().unwrap_or("Unknown").chars().take(22).collect(),
                 device.mac_address.as_deref().unwrap_or("—").to_string(),
                 device.manufacturer.as_deref().unwrap_or("Unknown").chars().take(15).collect(),
-                device.device_type.as_deref().unwrap_or("Unclassified").chars().take(16).collect(),
+                format!("{} [{}]", device.device_type.as_deref().unwrap_or("Unclassified"), device.device_type_source.as_deref().unwrap_or("unknown")).chars().take(25).collect(),
                 if device.open_ports.is_empty() { "—".into() } else { device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(",") },
                 format!("{} [{}]", device.os_fingerprint.as_deref().unwrap_or("Not fingerprinted"), device.os_fingerprint_source.as_deref().unwrap_or("unknown")).chars().take(24).collect(),
                 device.response_ms.map(|v| v.to_string()).unwrap_or_else(|| "—".into()),
