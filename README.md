@@ -186,7 +186,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
 - [x] Improve hostname, OS, MAC, and device-type enrichment with bounded PTR/NetBIOS resolution, normalized MAC addresses, expanded offline OUI hints, native service-banner and protocol fingerprints, and clearly sourced port-based heuristics.
 - [x] Replace external Nmap enrichment with native bounded scanning of 100 common TCP ports and read-only application protocol probes.
-- [x] Add live fingerprint progress reporting and a responsive four-device card inventory.
+- [x] Add live fingerprint progress reporting and a multi-row discovered-device table.
 - [ ] Add TLS handshake, certificate metadata, ALPN, and HTTPS service/version identification.
 - [ ] Add optional TCP/IP stack OS fingerprinting using packet capture, with explicit privilege and driver requirements.
 - [ ] Expand native service signatures and version matching beyond the initial protocol set.
@@ -212,7 +212,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ## Topology evidence and interpretation
 
-The scan-derived inventory map is a **scan-range view**, not a physical network diagram. The map, group frames, and device cards resize with the workspace. On a narrow window the cards stack into fewer columns, and long card text is shortened so it stays inside the card. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, an ICMP echo reply, a DNS/NTP UDP protocol response, a MAC address found in the local neighbor cache, and an IP address observed without those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
+The scan-derived inventory map is a **scan-range view**, not a physical network diagram. The map, group frames, and device table resize with the workspace. On a narrow window the cards stack into fewer columns, and long card text is shortened so it stays inside the card. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. device table use an evidence marker to distinguish a TCP port response, an ICMP echo reply, a DNS/NTP UDP protocol response, a MAC address found in the local neighbor cache, and an IP address observed without those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
 
 The SNMP view's LLDP neighborhood is different: its neighbor entries are reported by the queried device through LLDP-MIB. A displayed line means that device reported the neighbor; it does not establish that the neighbor reported the reverse relationship. Reciprocal LLDP validation and broader multi-device topology remain planned work. Missing LLDP entries do not prove that no physical connection exists.
 
@@ -239,7 +239,7 @@ The sidebar can be resized between a compact and expanded width. Central workspa
 v0.6.1 adds live per-host progress reporting to native fingerprinting and replaces the wide discovered-device table with a responsive four-card inventory layout.
 
 - The desktop window can shrink to 720×520. Overview, NOC, Scan History, Help / About, and Settings wrap, stack, or scroll so controls and text stay inside the window.
-- The scan-range inventory map sizes to the available pane. Device cards use fewer columns on narrow windows, and long hostnames, addresses, and port lists stay inside each card.
+- The scan-range inventory map sizes to the available pane. device table use fewer columns on narrow windows, and long hostnames, addresses, and port lists stay inside each card.
 - The LLDP neighborhood view stacks neighbor cards when the pane is narrow and scales the radial layout when it is wider.
 - Metric cards drop to one or two columns on smaller panes. Inventory filters stack, and wide tables keep readable columns with horizontal scrolling.
 - A discovered device that matches the workstation default gateway is labeled **Router**, with source **IPv4 routing table**. Hostnames that clearly indicate a router, gateway, or firewall are labeled **Router candidate**.
@@ -274,7 +274,7 @@ MIT. See [LICENSE](LICENSE).
 
 
 ### Theme contrast improvements
-The light theme uses darker foreground colors for device-map labels and port badges, stronger borders around device cards, and a high-contrast credential-vault label. Credential security explanatory text is also rendered with the primary text color for readability. Dark-theme port badge colors remain tuned for dark surfaces.
+The light theme uses darker foreground colors for device-map labels and port badges, stronger borders around device table, and a high-contrast credential-vault label. Credential security explanatory text is also rendered with the primary text color for readability. Dark-theme port badge colors remain tuned for dark surfaces.
 
 ### Navigation fix
 - Selecting NOC now exits Scan History before displaying the NOC workspace, so navigation works directly between those sections.
