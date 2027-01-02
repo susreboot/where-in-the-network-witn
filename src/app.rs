@@ -2980,8 +2980,16 @@ impl eframe::App for WitnApp {
                                             panel()
                                         })
                                         .stroke(egui::Stroke::new(
-                                            if self.selected == Some(device.ip) { 1.5 } else { 1.0 },
-                                            if self.selected == Some(device.ip) { cyan() } else { border() },
+                                            if self.selected == Some(device.ip) {
+                                                1.5
+                                            } else {
+                                                1.0
+                                            },
+                                            if self.selected == Some(device.ip) {
+                                                cyan()
+                                            } else {
+                                                border()
+                                            },
                                         ))
                                         .corner_radius(egui::CornerRadius::same(9))
                                         .inner_margin(10.0)
