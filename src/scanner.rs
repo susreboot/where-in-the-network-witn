@@ -583,12 +583,13 @@ impl DiscoveryProvider for TcpConnectProvider {
                 if !networks.iter().any(|network| network.contains(&ip)) {
                     continue;
                 }
-                let _ = sender.send(ScanEvent::DeviceUpdated(Device {
+                let mac_address = normalize_mac_address(&mac);
+                let mut device = Device {
                     ip,
                     hostname: None,
                     hostname_source: None,
-                    manufacturer: manufacturer_for_mac(&mac),
-                    mac_address: Some(mac),
+                    manufacturer: mac_address.as_deref().and_then(manufacturer_for_mac),
+                    mac_address,
                     open_ports: Vec::new(),
                     response_ms: None,
                     icmp_response_ms: None,
