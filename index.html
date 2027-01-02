@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WITN - Where in the Network</title>
+<title>WITN. Where in the Network</title>
 <meta name="description" content="WITN shows you what is connected to your network - devices, names, and makers - in plain language. No networking degree needed.">
 <style>
 :root {
@@ -100,7 +100,9 @@ h1 {
   letter-spacing: -0.02em;
   margin-bottom: 12px;
 }
-h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 255, 204, 0.55); }
+h1 em { display: block; font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 255, 204, 0.55); }
+.hero-brand { display: block; color: var(--text); white-space: nowrap; letter-spacing: -0.045em; }
+.hero-brand .brand-dot { color: var(--accent); text-shadow: 0 0 22px rgba(0, 255, 204, 0.7); }
 .tagline {
   font-size: 1.35rem;
   color: var(--accent-2);
@@ -130,9 +132,21 @@ h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 
   box-shadow: none;
 }
 .cta.ghost:hover { background: rgba(0, 255, 204, 0.08); box-shadow: 0 0 22px rgba(0, 255, 204, 0.3); }
-.hero-visual { display: flex; justify-content: center; }
-.hero-visual svg { width: 100%; max-width: 420px; height: auto; }
-.hero-visual .node { animation: pulse 3.2s ease-in-out infinite; }
+.hero-visual { display: flex; justify-content: center; align-items: center; }
+.hero-visual svg { width: 100%; max-width: 470px; height: auto; overflow: visible; filter: drop-shadow(0 0 22px rgba(0, 255, 204, 0.10)); }
+.hero-visual .route { fill: none; stroke: #00ffcc; stroke-width: 1.5; stroke-opacity: .28; }
+.hero-visual .route.secondary { stroke: #5487c9; stroke-opacity: .22; stroke-dasharray: 4 8; }
+.hero-visual .packet { fill: #00ffcc; filter: drop-shadow(0 0 5px #00ffcc); }
+.hero-visual .packet.pink { fill: #ff00aa; filter: drop-shadow(0 0 5px #ff00aa); }
+.hero-visual .packet.blue { fill: #65a5ff; filter: drop-shadow(0 0 5px #65a5ff); }
+.hero-visual .endpoint { fill: #0d1a3a; stroke: #00ffcc; stroke-width: 1.8; }
+.hero-visual .endpoint.pink { stroke: #ff00aa; }
+.hero-visual .endpoint.blue { stroke: #65a5ff; }
+.hero-visual .hub-ring { fill: none; stroke: #00ffcc; stroke-opacity: .22; stroke-width: 1.2; transform-origin: 220px 180px; animation: hubPulse 3.4s ease-out infinite; }
+.hero-visual .hub-ring.delay { animation-delay: 1.7s; }
+.hero-visual .hub-core { fill: #0a0f1c; stroke: #00ffcc; stroke-width: 2.5; }
+.hero-visual .hub-core-glow { fill: #00ffcc; opacity: .16; }
+.hero-visual .hub-core-dot { fill: #00ffcc; filter: drop-shadow(0 0 8px #00ffcc); }
 section { padding: clamp(4rem, 8vw, 8rem) 0; scroll-margin-top: 88px; }
 section h2 { font-size: 1.5rem; letter-spacing: -0.01em; margin-bottom: 8px; }
 section h2::before {
@@ -264,6 +278,10 @@ footer a { color: var(--accent); text-decoration: none; }
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
 }
+@keyframes hubPulse {
+  0% { transform: scale(.55); opacity: .75; }
+  85%, 100% { transform: scale(1.75); opacity: 0; }
+}
 .hero-text > * { animation: rise 540ms ease-out backwards; }
 .hero-text > *:nth-child(2) { animation-delay: 120ms; }
 .hero-text > *:nth-child(3) { animation-delay: 240ms; }
@@ -306,7 +324,7 @@ footer a { color: var(--accent); text-decoration: none; }
     <section class="hero">
       <div class="hero-text">
         <div class="badge">v0.5.0 preview - early development</div>
-        <h1>WITN - <em>Where in the Network</em></h1>
+        <h1><span class="hero-brand">WITN<span class="brand-dot">.</span></span> <em>Where in the Network</em></h1>
         <div class="tagline">Know what's connected.</div>
         <p class="sub">
           WITN takes a look at your network - the laptops, printers, servers, cameras,
@@ -319,31 +337,47 @@ footer a { color: var(--accent); text-decoration: none; }
         </div>
       </div>
       <div class="hero-visual" aria-hidden="true">
-        <svg viewBox="0 0 400 340" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 440 360" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
-            <radialGradient id="heroGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#00ffcc" stop-opacity="0.35"/>
+            <radialGradient id="hubGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#00ffcc" stop-opacity=".25"/>
               <stop offset="100%" stop-color="#00ffcc" stop-opacity="0"/>
             </radialGradient>
           </defs>
-          <g stroke="#00ffcc" stroke-opacity="0.35" stroke-width="1.5">
-            <line x1="200" y1="170" x2="80" y2="60"/>
-            <line x1="200" y1="170" x2="330" y2="70"/>
-            <line x1="200" y1="170" x2="60" y2="250"/>
-            <line x1="200" y1="170" x2="320" y2="270"/>
-            <line x1="200" y1="170" x2="200" y2="30"/>
-            <line x1="80" y1="60" x2="200" y2="30" stroke-opacity="0.18"/>
-            <line x1="330" y1="70" x2="200" y2="30" stroke-opacity="0.18"/>
-            <line x1="60" y1="250" x2="320" y2="270" stroke-opacity="0.12"/>
+          <circle cx="220" cy="180" r="112" fill="url(#hubGlow)"/>
+          <g>
+            <path class="route" d="M220 180 C174 145 126 100 72 58"/>
+            <path class="route" d="M220 180 C270 137 318 98 370 62"/>
+            <path class="route" d="M220 180 C166 204 112 244 62 292"/>
+            <path class="route" d="M220 180 C275 210 326 254 378 300"/>
+            <path class="route" d="M220 180 C220 135 220 91 220 32"/>
+            <path class="route secondary" d="M72 58 C120 24 170 22 220 32"/>
+            <path class="route secondary" d="M370 62 C320 24 270 22 220 32"/>
+            <path class="route secondary" d="M62 292 C160 332 280 332 378 300"/>
           </g>
-          <circle cx="200" cy="170" r="70" fill="url(#heroGlow)"/>
-          <circle class="node" cx="200" cy="170" r="14" fill="#0a0f1c" stroke="#00ffcc" stroke-width="2.5"/>
-          <circle cx="200" cy="170" r="5" fill="#00ffcc"/>
-          <circle class="node" cx="80" cy="60" r="9" fill="#0d1a3a" stroke="#ff00aa" stroke-width="2"/>
-          <circle class="node" cx="330" cy="70" r="9" fill="#0d1a3a" stroke="#8b00ff" stroke-width="2" style="animation-delay: 0.6s"/>
-          <circle class="node" cx="60" cy="250" r="9" fill="#0d1a3a" stroke="#0066ff" stroke-width="2" style="animation-delay: 1.2s"/>
-          <circle class="node" cx="320" cy="270" r="9" fill="#0d1a3a" stroke="#ff00aa" stroke-width="2" style="animation-delay: 1.8s"/>
-          <circle class="node" cx="200" cy="30" r="9" fill="#0d1a3a" stroke="#00ffcc" stroke-width="2" style="animation-delay: 0.9s"/>
+          <g>
+            <circle class="hub-ring" cx="220" cy="180" r="38"/>
+            <circle class="hub-ring delay" cx="220" cy="180" r="38"/>
+            <circle class="hub-core-glow" cx="220" cy="180" r="30"/>
+            <circle class="hub-core" cx="220" cy="180" r="17"/>
+            <circle class="hub-core-dot" cx="220" cy="180" r="5"/>
+          </g>
+          <g>
+            <circle class="endpoint pink" cx="72" cy="58" r="10"/>
+            <circle class="endpoint" cx="370" cy="62" r="10"/>
+            <circle class="endpoint blue" cx="62" cy="292" r="10"/>
+            <circle class="endpoint pink" cx="378" cy="300" r="10"/>
+            <circle class="endpoint" cx="220" cy="32" r="10"/>
+          </g>
+          <g>
+            <circle class="packet" r="3.5"><animateMotion dur="2.4s" repeatCount="indefinite" path="M220 180 C174 145 126 100 72 58"/></circle>
+            <circle class="packet pink" r="3.5"><animateMotion dur="3.1s" begin=".7s" repeatCount="indefinite" path="M72 58 C126 100 174 145 220 180"/></circle>
+            <circle class="packet blue" r="3.5"><animateMotion dur="2.8s" begin=".4s" repeatCount="indefinite" path="M220 180 C275 210 326 254 378 300"/></circle>
+            <circle class="packet pink" r="3.5"><animateMotion dur="3.3s" begin="1.2s" repeatCount="indefinite" path="M378 300 C326 254 275 210 220 180"/></circle>
+            <circle class="packet" r="3.5"><animateMotion dur="2.1s" begin="1s" repeatCount="indefinite" path="M220 180 C220 135 220 91 220 32"/></circle>
+            <circle class="packet blue" r="3.5"><animateMotion dur="3.4s" begin=".3s" repeatCount="indefinite" path="M62 292 C160 332 280 332 378 300"/></circle>
+            <circle class="packet pink" r="3.5"><animateMotion dur="2.6s" begin="1.5s" repeatCount="indefinite" path="M370 62 C320 24 270 22 220 32"/></circle>
+          </g>
         </svg>
       </div>
     </section>
