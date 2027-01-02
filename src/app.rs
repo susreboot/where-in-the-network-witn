@@ -2951,7 +2951,7 @@ impl eframe::App for WitnApp {
                     ui.colored_label(warning(), "Enter a valid TCP port number from 1 to 65535.");
                 }
                 let inventory_width = ui.available_width();
-                let card_columns = if inventory_width >= 1_100.0 {
+                let card_columns: usize = if inventory_width >= 1_100.0 {
                     4
                 } else if inventory_width >= 620.0 {
                     2
@@ -2962,6 +2962,7 @@ impl eframe::App for WitnApp {
                     - 12.0 * (card_columns.saturating_sub(1) as f32))
                     / card_columns as f32)
                     .max(150.0);
+                let card_content_width = (card_width - 20.0).max(130.0);
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .max_width(pane_width(ui))
@@ -2985,7 +2986,7 @@ impl eframe::App for WitnApp {
                                     .corner_radius(egui::CornerRadius::same(9))
                                     .inner_margin(10.0)
                                     .show(ui, |ui| {
-                                        ui.set_width(card_width);
+                                        ui.set_width(card_content_width);
                                         if ui
                                             .selectable_label(
                                                 self.selected == Some(device.ip),
