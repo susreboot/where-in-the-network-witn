@@ -215,6 +215,7 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
             NETBIOS_LOOKUP_TIMEOUT,
             tokio::process::Command::new("nbtstat")
                 .args(["-A", &ip.to_string()])
+                .kill_on_drop(true)
                 .output()
         ).await;
         if let Ok(Ok(output)) = output {
