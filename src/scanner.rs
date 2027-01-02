@@ -376,7 +376,10 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
         .to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
     let ports = &device.open_ports;
-    let os_evidence_source = device.os_fingerprint_source.as_deref().unwrap_or("OS fingerprint");
+    let os_evidence_source = device
+        .os_fingerprint_source
+        .as_deref()
+        .unwrap_or("OS fingerprint");
 
     let (kind, source) = if hostname_looks_like_router(&hostname) {
         (Some("Router candidate"), Some("Hostname"))
