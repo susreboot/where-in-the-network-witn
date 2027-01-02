@@ -1,8 +1,8 @@
 mod app;
 mod credential_store;
 mod discovery;
-mod history;
 mod fingerprint;
+mod history;
 mod oui;
 mod scanner;
 mod snmp_discovery;
