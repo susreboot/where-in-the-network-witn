@@ -115,7 +115,7 @@ cargo run --release
 
 ## Scope and responsible use
 
-Only scan networks and address ranges you own or are explicitly authorized to assess. The initial version performs limited TCP connection checks and optional ICMP echo requests. It does not attempt exploitation, authentication, or intrusive service testing.
+Only scan networks and address ranges you own or are explicitly authorized to assess. The initial version performs limited TCP connection checks, optional ICMP echo requests, and optional protocol-specific DNS/NTP UDP discovery requests. It does not attempt exploitation, authentication, or intrusive service testing.
 
 ## Local scan history
 
