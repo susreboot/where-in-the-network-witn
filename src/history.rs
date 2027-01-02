@@ -265,7 +265,7 @@ pub fn export_noc_html(
                 else if device.mac_address.is_some() { ("MAC observed", "mac") }
                 else { ("IP observed", "ip") };
             map_sections.push_str(&format!(
-                "<article class=\"node\"><div class=\"node-top\"><span class=\"dot {}\"></span><strong>{}</strong></div><div class=\"ip\">{}</div><div class=\"node-meta\">{} · {}</div><div class=\"node-foot\"><span>{}</span><span>{}</span></div></article>",
+                "<article class=\"node\"><div class=\"node-top\"><span class=\"dot {}\"></span><strong>{}</strong></div><div class=\"ip\">{}</div><div class=\"node-meta\">{} · {}<br>{} ({})</div><div class=\"node-foot\"><span>{}</span><span>{}</span></div></article>",
                 evidence.1,
                 html_escape(device.hostname.as_deref().filter(|v| !v.trim().is_empty()).unwrap_or("Unknown device")),
                 device.ip,
