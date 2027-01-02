@@ -1001,9 +1001,8 @@ impl WitnApp {
                 self.fingerprint_busy = true;
                 self.fingerprint_checked = 0;
                 self.fingerprint_total = 0;
-                self.fingerprint_notice = Some(
-                    "Preparing targets for native service fingerprinting.".into(),
-                );
+                self.fingerprint_notice =
+                    Some("Preparing targets for native service fingerprinting.".into());
                 crate::fingerprint::start_scan(networks, tx);
             }
             Err(message) => self.fingerprint_notice = Some(message),
@@ -1073,8 +1072,7 @@ impl WitnApp {
                     self.fingerprint_notice = Some(format!(
                         "Native fingerprinting complete. {count} responsive hosts imported or updated."
                     ));
-                    if let Err(message) =
-                        crate::history::update_latest_scan_devices(&self.devices)
+                    if let Err(message) = crate::history::update_latest_scan_devices(&self.devices)
                     {
                         self.history_error = Some(message);
                     } else {
