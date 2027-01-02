@@ -8,7 +8,7 @@ Project site: [https://susreboot.github.io/where-in-the-network-witn/](https://s
 
 ## Current status
 
-Early development — v0.6.1 preview.
+Early development — v0.6.2 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -234,9 +234,9 @@ The workspace navigation presents one entry per destination. Settings is accesse
 
 The sidebar can be resized between a compact and expanded width. Central workspace padding uses a compact, consistent margin to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
 
-## Version 0.6.1
+## Version 0.6.2
 
-v0.6.1 adds live per-host progress reporting to native fingerprinting and replaces the wide discovered-device table with a responsive four-card inventory layout.
+v0.6.2 adds live per-host progress reporting to native fingerprinting and replaces the wide discovered-device table with a responsive four-card inventory layout.
 
 - The desktop window can shrink to 720×520. Overview, NOC, Scan History, Help / About, and Settings wrap, stack, or scroll so controls and text stay inside the window.
 - The scan-range inventory map sizes to the available pane. device table use fewer columns on narrow windows, and long hostnames, addresses, and port lists stay inside each card.
