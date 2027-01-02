@@ -2962,7 +2962,11 @@ impl eframe::App for WitnApp {
                     - 12.0 * (card_columns.saturating_sub(1) as f32))
                     / card_columns as f32)
                     .max(150.0);
-                pane_scroll(ui, false, Some(520.0)).show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .max_width(pane_width(ui))
+                    .max_height(520.0)
+                    .show(ui, |ui| {
                     egui::Grid::new("devices_grid")
                         .num_columns(card_columns)
                         .spacing([12.0, 12.0])
