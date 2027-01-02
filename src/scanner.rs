@@ -324,7 +324,7 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     } else if os.contains("windows server") {
         (Some("Windows server"), Some("Nmap OS fingerprint"))
     } else if os.contains("windows") && device.os_fingerprint_source.as_deref() == Some("TCP port heuristic") {
-        (Some("Windows / SMB host candidate"), Some("TCP port heuristic"))
+        (Some("Windows host candidate"), Some("TCP port heuristic"))
     } else if os.contains("windows") {
         (Some("Windows endpoint"), Some("Nmap OS fingerprint"))
     } else if os.contains("linux") || os.contains("unix") || os.contains("freebsd") {
@@ -723,7 +723,7 @@ mod tests {
         super::enrich_device_identity(&mut item);
         assert_eq!(item.os_fingerprint.as_deref(), Some("Likely Microsoft Windows (TCP port heuristic)"));
         assert_eq!(item.os_fingerprint_source.as_deref(), Some("TCP port heuristic"));
-        assert_eq!(item.device_type.as_deref(), Some("Windows / SMB host candidate"));
+        assert_eq!(item.device_type.as_deref(), Some("Windows host candidate"));
     }
 
     #[test]
