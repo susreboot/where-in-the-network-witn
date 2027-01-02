@@ -1,5 +1,5 @@
-use crate::discovery::{DiscoveryProvider, DiscoveryRequest};
 pub use crate::discovery::{Device, ScanEvent};
+use crate::discovery::{DiscoveryProvider, DiscoveryRequest};
 use ipnet::Ipv4Net;
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr},
@@ -39,9 +39,11 @@ async fn probe_icmp(ip: Ipv4Addr) -> Option<u128> {
     #[cfg(not(windows))]
     command.args(["-c", "1", "-W", "1"]).arg(&target);
     let result = timeout(ICMP_TIMEOUT, command.output()).await.ok()?.ok()?;
-    result.status.success().then(|| started.elapsed().as_millis())
+    result
+        .status
+        .success()
+        .then(|| started.elapsed().as_millis())
 }
-
 
 const UDP_RESPONSE_TIMEOUT: Duration = Duration::from_millis(700);
 
@@ -71,7 +73,7 @@ fn is_dns_response(packet: &[u8]) -> bool {
 fn ntp_probe_packet() -> [u8; 48] {
     let mut packet = [0u8; 48];
     packet[0] = 0x23; // LI=0, VN=4, mode=3 (client)
-    // Populate the transmit timestamp as required by ordinary NTP clients.
+                      // Populate the transmit timestamp as required by ordinary NTP clients.
     if let Ok(elapsed) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
         let seconds = elapsed.as_secs().saturating_add(2_208_988_800) as u32;
         let fraction = ((u64::from(elapsed.subsec_nanos()) << 32) / 1_000_000_000) as u32;
@@ -82,7 +84,9 @@ fn ntp_probe_packet() -> [u8; 48] {
 }
 
 fn is_ntp_response(packet: &[u8], expected_originate_timestamp: &[u8]) -> bool {
-    if packet.len() < 48 || expected_originate_timestamp.len() != 8 { return false; }
+    if packet.len() < 48 || expected_originate_timestamp.len() != 8 {
+        return false;
+    }
     let version = (packet[0] >> 3) & 0x07;
     let mode = packet[0] & 0x07;
     (3..=4).contains(&version)
@@ -93,19 +97,27 @@ fn is_ntp_response(packet: &[u8], expected_originate_timestamp: &[u8]) -> bool {
 /// A UDP port is recorded only when a protocol-valid response comes back
 /// from the requested endpoint. No response is classified as unknown, not closed.
 async fn probe_udp_protocol(ip: Ipv4Addr, port: u16) -> bool {
-    let Ok(socket) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else { return false };
+    let Ok(socket) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else {
+        return false;
+    };
     let target = SocketAddr::new(IpAddr::V4(ip), port);
     let payload: Vec<u8> = match port {
         53 => dns_probe_packet(),
         123 => ntp_probe_packet().to_vec(),
         _ => return false,
     };
-    if socket.send_to(&payload, target).await.is_err() { return false; }
+    if socket.send_to(&payload, target).await.is_err() {
+        return false;
+    }
     let mut buffer = [0u8; 1500];
-    let Ok(Ok((length, source))) = timeout(UDP_RESPONSE_TIMEOUT, socket.recv_from(&mut buffer)).await else {
+    let Ok(Ok((length, source))) =
+        timeout(UDP_RESPONSE_TIMEOUT, socket.recv_from(&mut buffer)).await
+    else {
         return false;
     };
-    if source.ip() != IpAddr::V4(ip) || source.port() != port { return false; }
+    if source.ip() != IpAddr::V4(ip) || source.port() != port {
+        return false;
+    }
     match port {
         53 => is_dns_response(&buffer[..length]),
         123 => is_ntp_response(&buffer[..length], &payload[40..48]),
@@ -116,8 +128,12 @@ async fn probe_udp_protocol(ip: Ipv4Addr, port: u16) -> bool {
 async fn scan_udp_responsive_ports(ip: Ipv4Addr) -> Vec<u16> {
     let (dns, ntp) = tokio::join!(probe_udp_protocol(ip, 53), probe_udp_protocol(ip, 123));
     let mut ports = Vec::new();
-    if dns { ports.push(53); }
-    if ntp { ports.push(123); }
+    if dns {
+        ports.push(53);
+    }
+    if ntp {
+        ports.push(123);
+    }
     ports
 }
 
@@ -140,11 +156,11 @@ async fn scan_tcp_ports(ip: Ipv4Addr, ports: &[u16], connect_timeout: Duration) 
 /// Read the operating system's neighbor/ARP cache after probes have populated it.
 /// MAC discovery is only expected for devices on the same local Layer-2 segment.
 fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
-    let output = std::process::Command::new(if cfg!(windows) { "arp" } else { "arp" })
-        .arg("-a")
-        .output();
+    let output = std::process::Command::new("arp").arg("-a").output();
 
-    let Ok(output) = output else { return std::collections::HashMap::new() };
+    let Ok(output) = output else {
+        return std::collections::HashMap::new();
+    };
     let text = String::from_utf8_lossy(&output.stdout);
     let mut entries = std::collections::HashMap::new();
 
@@ -196,32 +212,45 @@ fn parse_netbios_name(output: &str) -> Option<String> {
 /// Reverse DNS is preferred. On Windows, use a bounded NetBIOS name-table
 /// query only when no PTR record exists. This is best-effort and may be
 /// unavailable when NetBIOS over TCP/IP is disabled or filtered.
-async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::sync::Semaphore>) -> (Option<String>, Option<String>) {
+async fn resolve_hostname(
+    ip: Ipv4Addr,
+    netbios_slots: std::sync::Arc<tokio::sync::Semaphore>,
+) -> (Option<String>, Option<String>) {
     let reverse = timeout(
         Duration::from_secs(2),
         tokio::task::spawn_blocking(move || {
-            dns_lookup::lookup_addr(&IpAddr::V4(ip)).ok()
+            dns_lookup::lookup_addr(&IpAddr::V4(ip))
+                .ok()
                 .filter(|name| !name.trim().is_empty())
-        })
-    ).await.ok().and_then(|result| result.ok()).flatten();
+        }),
+    )
+    .await
+    .ok()
+    .and_then(|result| result.ok())
+    .flatten();
     if let Some(name) = reverse.as_deref().and_then(normalize_hostname) {
         return (Some(name), Some("Reverse DNS (PTR)".to_string()));
     }
 
     #[cfg(windows)]
     {
-        let Ok(_permit) = netbios_slots.acquire().await else { return (None, None) };
+        let Ok(_permit) = netbios_slots.acquire().await else {
+            return (None, None);
+        };
         let output = tokio::time::timeout(
             NETBIOS_LOOKUP_TIMEOUT,
             tokio::process::Command::new("nbtstat")
                 .args(["-A", &ip.to_string()])
                 .kill_on_drop(true)
-                .output()
-        ).await;
+                .output(),
+        )
+        .await;
         if let Ok(Ok(output)) = output {
             let text = String::from_utf8_lossy(&output.stdout);
             if let Some(name) = parse_netbios_name(&text) {
-                if let Some(name) = normalize_hostname(&name) { return (Some(name), Some("NetBIOS".to_string())); }
+                if let Some(name) = normalize_hostname(&name) {
+                    return (Some(name), Some("NetBIOS".to_string()));
+                }
             }
         }
     }
@@ -235,17 +264,30 @@ async fn resolve_hostname(ip: Ipv4Addr, netbios_slots: std::sync::Arc<tokio::syn
 pub(crate) fn normalize_mac_address(value: &str) -> Option<String> {
     let normalized = value.trim().replace('-', ":").to_ascii_lowercase();
     let parts: Vec<&str> = normalized.split(':').collect();
-    if parts.len() != 6 || !parts.iter().all(|part| part.len() == 2 && u8::from_str_radix(part, 16).is_ok()) {
+    if parts.len() != 6
+        || !parts
+            .iter()
+            .all(|part| part.len() == 2 && u8::from_str_radix(part, 16).is_ok())
+    {
         return None;
     }
-    let octets: Vec<u8> = parts.iter().filter_map(|part| u8::from_str_radix(part, 16).ok()).collect();
+    let octets: Vec<u8> = parts
+        .iter()
+        .filter_map(|part| u8::from_str_radix(part, 16).ok())
+        .collect();
     if octets.iter().all(|octet| *octet == 0)
         || octets.iter().all(|octet| *octet == 0xff)
         || octets[0] & 1 == 1
     {
         return None;
     }
-    Some(octets.iter().map(|octet| format!("{octet:02x}")).collect::<Vec<_>>().join(":"))
+    Some(
+        octets
+            .iter()
+            .map(|octet| format!("{octet:02x}"))
+            .collect::<Vec<_>>()
+            .join(":"),
+    )
 }
 
 fn is_mac_address(value: &str) -> bool {
@@ -265,7 +307,8 @@ pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
         "04:18:D6" | "24:A4:3C" | "68:D7:9A" | "78:8A:20" | "FC:EC:DA" => "Ubiquiti",
         "00:0C:42" | "2C:C8:1B" => "MikroTik",
         "50:C7:BF" | "14:CC:20" | "60:32:B1" | "98:DA:C4" => "TP-Link",
-        "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" | "00:03:93" | "00:05:02" | "00:0A:27" | "00:0A:95" | "00:16:CB" | "00:26:BB" => "Apple",
+        "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" | "00:03:93" | "00:05:02"
+        | "00:0A:27" | "00:0A:95" | "00:16:CB" | "00:26:BB" => "Apple",
         "00:1B:21" | "3C:97:0E" | "A4:4C:C8" | "00:02:B3" | "00:13:02" | "8C:EC:4B" => "Intel",
         "00:14:22" | "18:DB:F2" | "B8:CA:3A" | "F8:BC:12" => "Dell",
         "00:1E:0B" | "3C:D9:2B" | "9C:8E:99" | "00:21:5A" => "HP",
@@ -281,7 +324,9 @@ pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
 
 pub(crate) fn normalize_hostname(value: &str) -> Option<String> {
     let name = value.trim().trim_end_matches('.').trim();
-    if name.is_empty() || name.len() > 253 || name.parse::<Ipv4Addr>().is_ok()
+    if name.is_empty()
+        || name.len() > 253
+        || name.parse::<Ipv4Addr>().is_ok()
         || name.chars().any(|ch| ch.is_control() || ch.is_whitespace())
         || name.eq_ignore_ascii_case("localhost")
     {
@@ -293,7 +338,11 @@ pub(crate) fn normalize_hostname(value: &str) -> Option<String> {
 /// Add evidence-based identity hints without converting guesses into confirmed
 /// operating-system or hardware facts.
 pub(crate) fn enrich_device_identity(device: &mut Device) {
-    if let Some(mac) = device.mac_address.as_deref().and_then(normalize_mac_address) {
+    if let Some(mac) = device
+        .mac_address
+        .as_deref()
+        .and_then(normalize_mac_address)
+    {
         device.mac_address = Some(mac.clone());
         if device.manufacturer.is_none() {
             device.manufacturer = manufacturer_for_mac(&mac);
@@ -310,22 +359,39 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
         device.os_fingerprint_source = Some("TCP port heuristic".into());
     }
 
-    let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
-    let vendor = device.manufacturer.as_deref().unwrap_or("").to_ascii_lowercase();
+    let os = device
+        .os_fingerprint
+        .as_deref()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let vendor = device
+        .manufacturer
+        .as_deref()
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
     let ports = &device.open_ports;
 
-    let (kind, source) = if ["cisco", "juniper", "aruba", "fortinet", "ubiquiti", "mikrotik"]
-        .iter().any(|name| vendor.contains(name)) {
+    let (kind, source) = if [
+        "cisco", "juniper", "aruba", "fortinet", "ubiquiti", "mikrotik",
+    ]
+    .iter()
+    .any(|name| vendor.contains(name))
+    {
         (Some("Network infrastructure candidate"), Some("MAC vendor"))
     } else if ports.iter().any(|port| [515, 631, 9100].contains(port))
-        || ["ipp", "printer", "jetdirect"].iter().any(|term| services.contains(term)) {
+        || ["ipp", "printer", "jetdirect"]
+            .iter()
+            .any(|term| services.contains(term))
+    {
         (Some("Printer candidate"), Some("TCP ports / services"))
     } else if os.contains("router") || os.contains("switch") || os.contains("firewall") {
         (Some("Network appliance"), Some("Nmap OS fingerprint"))
     } else if os.contains("windows server") {
         (Some("Windows server"), Some("Nmap OS fingerprint"))
-    } else if os.contains("windows") && device.os_fingerprint_source.as_deref() == Some("TCP port heuristic") {
+    } else if os.contains("windows")
+        && device.os_fingerprint_source.as_deref() == Some("TCP port heuristic")
+    {
         (Some("Windows host candidate"), Some("TCP port heuristic"))
     } else if os.contains("windows") {
         (Some("Windows endpoint"), Some("Nmap OS fingerprint"))
@@ -334,9 +400,18 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     } else if os.contains("mac os") || os.contains("macos") {
         (Some("Apple system"), Some("Nmap OS fingerprint"))
     } else if ports.contains(&830) {
-        (Some("Network management endpoint candidate"), Some("TCP port heuristic"))
-    } else if ports.iter().any(|port| [135, 139, 445, 3389, 5985, 5986].contains(port)) {
-        (Some("Windows / SMB host candidate"), Some("TCP port heuristic"))
+        (
+            Some("Network management endpoint candidate"),
+            Some("TCP port heuristic"),
+        )
+    } else if ports
+        .iter()
+        .any(|port| [135, 139, 445, 3389, 5985, 5986].contains(port))
+    {
+        (
+            Some("Windows / SMB host candidate"),
+            Some("TCP port heuristic"),
+        )
     } else {
         (None, None)
     };
@@ -347,7 +422,6 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     }
 }
 
-
 const MAX_ADDRESSES_PER_RANGE: usize = 4_096;
 const MAX_RANGES_PER_SCAN: usize = 64;
 const MAX_ADDRESSES_PER_SCAN: usize = 16_384;
@@ -355,16 +429,24 @@ const MAX_ADDRESSES_PER_SCAN: usize = 16_384;
 pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
     let trimmed = input.trim();
     let network = if trimmed.contains('/') {
-        trimmed.parse::<Ipv4Net>()
+        trimmed
+            .parse::<Ipv4Net>()
             .map_err(|_| "Enter a valid IPv4 network, such as 192.168.1.0/24.".to_string())?
     } else {
-        format!("{trimmed}/32").parse::<Ipv4Net>()
+        format!("{trimmed}/32")
+            .parse::<Ipv4Net>()
             .map_err(|_| "Enter a valid IPv4 address or CIDR network.".to_string())?
     };
 
-    let addresses = if network.prefix_len() == 32 { 1 } else { network.hosts().count() };
+    let addresses = if network.prefix_len() == 32 {
+        1
+    } else {
+        network.hosts().count()
+    };
     if addresses > MAX_ADDRESSES_PER_RANGE {
-        return Err("Each range is limited to 4,096 scan targets. Use a narrower CIDR range.".into());
+        return Err(
+            "Each range is limited to 4,096 scan targets. Use a narrower CIDR range.".into(),
+        );
     }
     Ok(network)
 }
@@ -373,7 +455,7 @@ pub fn parse_network(input: &str) -> Result<Ipv4Net, String> {
 /// ranges are collapsed later when the target IP set is built.
 pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
     let entries: Vec<&str> = input
-        .split(|ch: char| ch == '\n' || ch == ',' || ch == ';')
+        .split(['\n', ',', ';'])
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
         .collect();
@@ -382,13 +464,14 @@ pub fn parse_networks(input: &str) -> Result<Vec<Ipv4Net>, String> {
         return Err("Enter at least one IPv4 address or CIDR range.".into());
     }
     if entries.len() > MAX_RANGES_PER_SCAN {
-        return Err(format!("A scan can contain at most {MAX_RANGES_PER_SCAN} target ranges."));
+        return Err(format!(
+            "A scan can contain at most {MAX_RANGES_PER_SCAN} target ranges."
+        ));
     }
 
     let mut networks = Vec::new();
     for entry in entries {
-        let network = parse_network(entry)
-            .map_err(|error| format!("{entry}: {error}"))?;
+        let network = parse_network(entry).map_err(|error| format!("{entry}: {error}"))?;
         if !networks.contains(&network) {
             networks.push(network);
         }
@@ -412,16 +495,23 @@ pub fn parse_tcp_ports(input: &str) -> Result<Vec<u16>, String> {
     }
     let mut ports = std::collections::BTreeSet::new();
     for token in input.split(|ch: char| ch == ',' || ch.is_whitespace() || ch == ';') {
-        if token.is_empty() { continue; }
-        let port = token.parse::<u16>()
+        if token.is_empty() {
+            continue;
+        }
+        let port = token
+            .parse::<u16>()
             .map_err(|_| format!("'{token}' is not a valid TCP port (1-65535)."))?;
-        if port == 0 { return Err("TCP port 0 is not valid. Use ports 1-65535.".into()); }
+        if port == 0 {
+            return Err("TCP port 0 is not valid. Use ports 1-65535.".into());
+        }
         ports.insert(port);
         if ports.len() > 128 {
             return Err("A scan can include at most 128 custom TCP ports.".into());
         }
     }
-    if ports.is_empty() { return Err("Enter at least one TCP port.".into()); }
+    if ports.is_empty() {
+        return Err("Enter at least one TCP port.".into());
+    }
     Ok(ports.into_iter().collect())
 }
 
@@ -440,9 +530,13 @@ pub fn target_count(networks: &[Ipv4Net]) -> usize {
 pub struct TcpConnectProvider;
 
 impl DiscoveryProvider for TcpConnectProvider {
-    fn id(&self) -> &'static str { "tcp-connect" }
+    fn id(&self) -> &'static str {
+        "tcp-connect"
+    }
 
-    fn display_name(&self) -> &'static str { "TCP connect discovery" }
+    fn display_name(&self) -> &'static str {
+        "TCP connect discovery"
+    }
 
     fn start(&self, request: DiscoveryRequest, sender: Sender<ScanEvent>) {
         let networks = request.networks;
@@ -451,19 +545,21 @@ impl DiscoveryProvider for TcpConnectProvider {
         let udp_enabled = request.udp_enabled;
         let cancel = request.cancel;
         std::thread::spawn(move || {
-        let runtime = match tokio::runtime::Builder::new_multi_thread()
-            .enable_all()
-            .worker_threads(4)
-            .build()
-        {
-            Ok(runtime) => runtime,
-            Err(error) => {
-                let _ = sender.send(ScanEvent::Failed(format!("Could not start scanner: {error}")));
-                return;
-            }
-        };
+            let runtime = match tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .worker_threads(4)
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(error) => {
+                    let _ = sender.send(ScanEvent::Failed(format!(
+                        "Could not start scanner: {error}"
+                    )));
+                    return;
+                }
+            };
 
-        runtime.block_on(async move {
+            runtime.block_on(async move {
             let mut unique_hosts = std::collections::BTreeSet::new();
             for network in &networks {
                 if network.prefix_len() == 32 {
@@ -617,10 +713,22 @@ mod tests {
 
     #[test]
     fn named_tcp_profiles_return_expected_port_sets() {
-        assert_eq!(super::tcp_ports_for_profile("Common").unwrap(), DEFAULT_TCP_PORTS);
-        assert_eq!(super::tcp_ports_for_profile("Windows / SMB").unwrap(), vec![135, 139, 445, 3389, 5985, 5986]);
-        assert_eq!(super::tcp_ports_for_profile("Network infrastructure").unwrap(), vec![22, 80, 443, 830, 8080, 8443]);
-        assert_eq!(super::tcp_ports_for_profile("Web services").unwrap(), vec![80, 443, 8000, 8080, 8443, 8888]);
+        assert_eq!(
+            super::tcp_ports_for_profile("Common").unwrap(),
+            DEFAULT_TCP_PORTS
+        );
+        assert_eq!(
+            super::tcp_ports_for_profile("Windows / SMB").unwrap(),
+            vec![135, 139, 445, 3389, 5985, 5986]
+        );
+        assert_eq!(
+            super::tcp_ports_for_profile("Network infrastructure").unwrap(),
+            vec![22, 80, 443, 830, 8080, 8443]
+        );
+        assert_eq!(
+            super::tcp_ports_for_profile("Web services").unwrap(),
+            vec![80, 443, 8000, 8080, 8443, 8888]
+        );
         assert!(super::tcp_ports_for_profile("Custom").is_none());
         assert!(super::tcp_ports_for_profile("Unknown").is_none());
     }
@@ -632,14 +740,20 @@ mod tests {
 
     #[test]
     fn parses_and_deduplicates_custom_tcp_ports() {
-        assert_eq!(parse_tcp_ports("443, 80;443 22").unwrap(), vec![22, 80, 443]);
+        assert_eq!(
+            parse_tcp_ports("443, 80;443 22").unwrap(),
+            vec![22, 80, 443]
+        );
     }
 
     #[test]
     fn rejects_invalid_or_excessive_tcp_ports() {
         assert!(parse_tcp_ports("0").is_err());
         assert!(parse_tcp_ports("abc").is_err());
-        let ports = (1..=129).map(|p| p.to_string()).collect::<Vec<_>>().join(",");
+        let ports = (1..=129)
+            .map(|p| p.to_string())
+            .collect::<Vec<_>>()
+            .join(",");
         assert!(parse_tcp_ports(&ports).is_err());
     }
 
@@ -677,8 +791,9 @@ mod tests {
     #[test]
     fn rejects_aggregate_scans_over_limit() {
         let error = super::parse_networks(
-            "10.0.0.0/20\n10.0.16.0/20\n10.0.32.0/20\n10.0.48.0/20\n10.0.64.0/20"
-        ).expect_err("aggregate target count exceeds scan limit");
+            "10.0.0.0/20\n10.0.16.0/20\n10.0.32.0/20\n10.0.48.0/20\n10.0.64.0/20",
+        )
+        .expect_err("aggregate target count exceeds scan limit");
         assert!(error.contains("20470 unique addresses"));
         assert!(error.contains("16384"));
     }
@@ -686,7 +801,10 @@ mod tests {
     #[test]
     fn parses_netbios_workstation_name_and_ignores_group_names() {
         let output = "Node IpAddress: [192.168.1.20] Scope Id: []\n\n    WLG-STAFF-PC   <00>  UNIQUE      Registered\n    WLG-STAFF      <00>  GROUP       Registered\n    WLG-STAFF-PC   <20>  UNIQUE      Registered";
-        assert_eq!(super::parse_netbios_name(output).as_deref(), Some("WLG-STAFF-PC"));
+        assert_eq!(
+            super::parse_netbios_name(output).as_deref(),
+            Some("WLG-STAFF-PC")
+        );
     }
 
     #[test]
@@ -704,44 +822,81 @@ mod tests {
 
     #[test]
     fn identifies_known_manufacturer_prefixes() {
-        assert_eq!(super::manufacturer_for_mac("00:1B:63:12:34:56").as_deref(), Some("Apple"));
-        assert_eq!(super::manufacturer_for_mac("00:26:BB:12:34:56").as_deref(), Some("Apple"));
-        assert_eq!(super::manufacturer_for_mac("78:1F:DB:12:34:56").as_deref(), Some("Samsung"));
-        assert_eq!(super::manufacturer_for_mac("00:50:56:12:34:56").as_deref(), Some("VMware"));
+        assert_eq!(
+            super::manufacturer_for_mac("00:1B:63:12:34:56").as_deref(),
+            Some("Apple")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("00:26:BB:12:34:56").as_deref(),
+            Some("Apple")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("78:1F:DB:12:34:56").as_deref(),
+            Some("Samsung")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("00:50:56:12:34:56").as_deref(),
+            Some("VMware")
+        );
         assert_eq!(super::manufacturer_for_mac("AA:BB:CC:DD:EE:FF"), None);
     }
-
-
 
     #[test]
     fn derives_windows_os_hint_only_from_combined_port_evidence() {
         let mut item = crate::discovery::Device {
             ip: Ipv4Addr::new(192, 168, 1, 25),
-            hostname: None, hostname_source: None, mac_address: None, manufacturer: None,
-            open_ports: vec![135, 445], response_ms: None, icmp_response_ms: None,
-            udp_responsive_ports: Vec::new(), os_fingerprint: None,
-            os_fingerprint_source: None, os_accuracy: None,
-            device_type: None, device_type_source: None, services: Vec::new(),
+            hostname: None,
+            hostname_source: None,
+            mac_address: None,
+            manufacturer: None,
+            open_ports: vec![135, 445],
+            response_ms: None,
+            icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
+            os_fingerprint: None,
+            os_fingerprint_source: None,
+            os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
+            services: Vec::new(),
         };
         super::enrich_device_identity(&mut item);
-        assert_eq!(item.os_fingerprint.as_deref(), Some("Likely Microsoft Windows (TCP port heuristic)"));
-        assert_eq!(item.os_fingerprint_source.as_deref(), Some("TCP port heuristic"));
+        assert_eq!(
+            item.os_fingerprint.as_deref(),
+            Some("Likely Microsoft Windows (TCP port heuristic)")
+        );
+        assert_eq!(
+            item.os_fingerprint_source.as_deref(),
+            Some("TCP port heuristic")
+        );
         assert_eq!(item.device_type.as_deref(), Some("Windows host candidate"));
     }
 
     #[test]
     fn classifies_network_equipment_from_vendor_and_printer_from_services() {
         let mut router = crate::discovery::Device {
-            ip: Ipv4Addr::new(192, 168, 1, 1), hostname: None, hostname_source: None,
-            mac_address: Some("00:05:85:11:22:33".into()), manufacturer: None,
-            open_ports: vec![22, 443], response_ms: None, icmp_response_ms: None,
-            udp_responsive_ports: Vec::new(), os_fingerprint: None,
-            os_fingerprint_source: None, os_accuracy: None,
-            device_type: None, device_type_source: None, services: Vec::new(),
+            ip: Ipv4Addr::new(192, 168, 1, 1),
+            hostname: None,
+            hostname_source: None,
+            mac_address: Some("00:05:85:11:22:33".into()),
+            manufacturer: None,
+            open_ports: vec![22, 443],
+            response_ms: None,
+            icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
+            os_fingerprint: None,
+            os_fingerprint_source: None,
+            os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
+            services: Vec::new(),
         };
         super::enrich_device_identity(&mut router);
         assert_eq!(router.manufacturer.as_deref(), Some("Juniper Networks"));
-        assert_eq!(router.device_type.as_deref(), Some("Network infrastructure candidate"));
+        assert_eq!(
+            router.device_type.as_deref(),
+            Some("Network infrastructure candidate")
+        );
         assert_eq!(router.device_type_source.as_deref(), Some("MAC vendor"));
 
         let mut printer = router.clone();
@@ -756,7 +911,10 @@ mod tests {
 
     #[test]
     fn normalizes_and_rejects_invalid_mac_addresses() {
-        assert_eq!(super::normalize_mac_address("AA-BB-CC-DD-EE-FF").as_deref(), Some("aa:bb:cc:dd:ee:ff"));
+        assert_eq!(
+            super::normalize_mac_address("AA-BB-CC-DD-EE-FF").as_deref(),
+            Some("aa:bb:cc:dd:ee:ff")
+        );
         assert_eq!(super::normalize_mac_address("00:00:00:00:00:00"), None);
         assert_eq!(super::normalize_mac_address("ff:ff:ff:ff:ff:ff"), None);
         assert_eq!(super::normalize_mac_address("01:00:5e:00:00:01"), None);
@@ -764,15 +922,30 @@ mod tests {
 
     #[test]
     fn identifies_additional_enterprise_mac_vendors() {
-        assert_eq!(super::manufacturer_for_mac("00:05:85:11:22:33").as_deref(), Some("Juniper Networks"));
-        assert_eq!(super::manufacturer_for_mac("00:09:0f:11:22:33").as_deref(), Some("Fortinet"));
-        assert_eq!(super::manufacturer_for_mac("00:0b:86:11:22:33").as_deref(), Some("HPE Aruba"));
-        assert_eq!(super::manufacturer_for_mac("50:c7:bf:11:22:33").as_deref(), Some("TP-Link"));
+        assert_eq!(
+            super::manufacturer_for_mac("00:05:85:11:22:33").as_deref(),
+            Some("Juniper Networks")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("00:09:0f:11:22:33").as_deref(),
+            Some("Fortinet")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("00:0b:86:11:22:33").as_deref(),
+            Some("HPE Aruba")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("50:c7:bf:11:22:33").as_deref(),
+            Some("TP-Link")
+        );
     }
 
     #[test]
     fn hostname_normalization_rejects_placeholders_and_trailing_dot() {
-        assert_eq!(super::normalize_hostname(" server.example.local. ").as_deref(), Some("server.example.local"));
+        assert_eq!(
+            super::normalize_hostname(" server.example.local. ").as_deref(),
+            Some("server.example.local")
+        );
         assert_eq!(super::normalize_hostname("localhost"), None);
         assert_eq!(super::normalize_hostname("192.168.1.1"), None);
     }
@@ -799,7 +972,6 @@ mod tests {
         assert!(!super::is_ntp_response(&ntp, &expected));
         assert!(!super::is_ntp_response(&ntp[..20], &expected));
     }
-
 
     #[test]
     fn rejects_invalid_input() {

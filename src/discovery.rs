@@ -91,7 +91,7 @@ impl DiscoveryEngine {
 
 #[cfg(test)]
 mod tests {
-    use super::{DiscoveryEngine, DiscoveryProvider};
+    use super::DiscoveryEngine;
 
     #[test]
     fn default_engine_registers_native_tcp_provider() {

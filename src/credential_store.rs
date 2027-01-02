@@ -8,7 +8,8 @@ const SERVICE: &str = "WITN.WhereInTheNetwork";
 
 #[cfg(windows)]
 fn entry(name: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new(SERVICE, name).map_err(|error| format!("Credential Manager unavailable: {error}"))
+    keyring::Entry::new(SERVICE, name)
+        .map_err(|error| format!("Credential Manager unavailable: {error}"))
 }
 
 #[cfg(windows)]
@@ -16,7 +17,9 @@ pub fn save_secret(name: &str, value: &str) -> Result<(), String> {
     if value.trim().is_empty() {
         return Err("Refusing to save an empty credential.".into());
     }
-    entry(name)?.set_password(value).map_err(|error| format!("Could not save credential: {error}"))
+    entry(name)?
+        .set_password(value)
+        .map_err(|error| format!("Could not save credential: {error}"))
 }
 
 #[cfg(windows)]

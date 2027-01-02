@@ -61,7 +61,7 @@ fn read_value(session: &mut SyncSession, oid: &[u64]) -> Result<String, String> 
 
     // The agent may report updated engine time/boots after discovery or reboot.
     // Retry once using the refreshed USM security state.
-    let response = match session.get(&oid) {
+    let mut response = match session.get(&oid) {
         Ok(response) => response,
         Err(snmp2::Error::AuthUpdated) => session
             .get(&oid)
@@ -69,7 +69,7 @@ fn read_value(session: &mut SyncSession, oid: &[u64]) -> Result<String, String> 
         Err(error) => return Err(format!("SNMP request failed: {error}")),
     };
 
-    let Some((_returned_oid, value)) = response.varbinds.into_iter().next() else {
+    let Some((_returned_oid, value)) = response.varbinds.next() else {
         return Err("The SNMP agent returned no value for a requested system attribute.".into());
     };
 
@@ -82,13 +82,39 @@ fn read_value(session: &mut SyncSession, oid: &[u64]) -> Result<String, String> 
     }
 }
 
+fn oid_from_dotted(value: &str) -> Result<Oid<'static>, String> {
+    let mut parts = Vec::new();
+    for part in value.split('.') {
+        if part.is_empty() {
+            continue;
+        }
+        let number = part.parse::<u64>().map_err(|_| {
+            "The SNMP agent returned an object identifier with a non-numeric component.".to_string()
+        })?;
+        parts.push(number);
+    }
+    if parts.is_empty() {
+        return Err("The SNMP agent returned an empty object identifier.".into());
+    }
+    Oid::from(parts.as_slice())
+        .map(|oid| oid.to_owned())
+        .map_err(|_| "The SNMP agent returned an invalid object identifier.".to_string())
+}
+
 fn value_to_text(value: Value<'_>) -> String {
     match value {
         Value::OctetString(bytes) => {
-            if bytes.iter().all(|byte| byte.is_ascii_graphic() || *byte == b' ') {
+            if bytes
+                .iter()
+                .all(|byte| byte.is_ascii_graphic() || *byte == b' ')
+            {
                 String::from_utf8_lossy(bytes).trim().to_string()
             } else {
-                bytes.iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().join(":")
+                bytes
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<Vec<_>>()
+                    .join(":")
             }
         }
         Value::ObjectIdentifier(value) => value.to_string(),
@@ -105,26 +131,35 @@ fn walk_interface_column(
     session: &mut SyncSession,
     base_oid: &[u64],
 ) -> Result<std::collections::BTreeMap<u32, String>, String> {
-    let base = base_oid.iter().map(u64::to_string).collect::<Vec<_>>().join(".");
+    let base = base_oid
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(".");
     let mut cursor = Oid::from(base_oid).map_err(|_| "Invalid interface table OID.".to_string())?;
     let mut values = std::collections::BTreeMap::new();
 
     // Bound each column walk so a misbehaving agent cannot make discovery unbounded.
     for _ in 0..512 {
-        let response = match session.getnext(&cursor) {
+        let mut response = match session.getnext(&cursor) {
             Ok(response) => response,
-            Err(snmp2::Error::AuthUpdated) => session.getnext(&cursor)
+            Err(snmp2::Error::AuthUpdated) => session
+                .getnext(&cursor)
                 .map_err(|error| format!("SNMP interface query failed: {error}"))?,
             Err(error) => return Err(format!("SNMP interface query failed: {error}")),
         };
-        let Some((returned_oid, value)) = response.varbinds.into_iter().next() else { break };
+        let Some((returned_oid, value)) = response.varbinds.next() else {
+            break;
+        };
         let returned = returned_oid.to_string();
-        let Some(suffix) = returned.strip_prefix(&(base.clone() + ".")) else { break };
-        let Ok(index) = suffix.parse::<u32>() else { break };
+        let Some(suffix) = returned.strip_prefix(&(base.clone() + ".")) else {
+            break;
+        };
+        let Ok(index) = suffix.parse::<u32>() else {
+            break;
+        };
         values.insert(index, value_to_text(value));
-        cursor = Oid::from(
-            returned.split('.').filter_map(|part| part.parse::<u64>().ok()).collect::<Vec<_>>().as_slice()
-        ).map_err(|_| "The SNMP agent returned an invalid interface OID.".to_string())?;
+        cursor = oid_from_dotted(&returned)?;
     }
     Ok(values)
 }
@@ -133,29 +168,37 @@ fn walk_indexed_column(
     session: &mut SyncSession,
     base_oid: &[u64],
 ) -> Result<std::collections::BTreeMap<String, String>, String> {
-    let base = base_oid.iter().map(u64::to_string).collect::<Vec<_>>().join(".");
+    let base = base_oid
+        .iter()
+        .map(u64::to_string)
+        .collect::<Vec<_>>()
+        .join(".");
     let mut cursor = Oid::from(base_oid).map_err(|_| "Invalid SNMP table OID.".to_string())?;
     let mut values = std::collections::BTreeMap::new();
     for _ in 0..512 {
-        let response = match session.getnext(&cursor) {
+        let mut response = match session.getnext(&cursor) {
             Ok(response) => response,
-            Err(snmp2::Error::AuthUpdated) => session.getnext(&cursor)
+            Err(snmp2::Error::AuthUpdated) => session
+                .getnext(&cursor)
                 .map_err(|error| format!("SNMP table query failed: {error}"))?,
             Err(error) => return Err(format!("SNMP table query failed: {error}")),
         };
-        let Some((returned_oid, value)) = response.varbinds.into_iter().next() else { break };
+        let Some((returned_oid, value)) = response.varbinds.next() else {
+            break;
+        };
         let returned = returned_oid.to_string();
-        let Some(suffix) = returned.strip_prefix(&(base.clone() + ".")) else { break };
+        let Some(suffix) = returned.strip_prefix(&(base.clone() + ".")) else {
+            break;
+        };
         values.insert(suffix.to_string(), value_to_text(value));
-        let parts = returned.split('.').filter_map(|part| part.parse::<u64>().ok()).collect::<Vec<_>>();
-        cursor = Oid::from(parts.as_slice()).map_err(|_| "Invalid OID returned by SNMP agent.".to_string())?;
+        cursor = oid_from_dotted(&returned)?;
     }
     Ok(values)
 }
 
 fn discover_lldp_neighbors(session: &mut SyncSession) -> Result<Vec<SnmpNeighbor>, String> {
     // LLDP-MIB remote table; indexes are timeMark.localPortNum.remIndex.
-    let base = [1,0,8802,1,1,2,1,4,1,1];
+    let base = [1, 0, 8802, 1, 1, 2, 1, 4, 1, 1];
     let systems = walk_indexed_column(session, &[base.as_slice(), &[9]].concat())?;
     let descriptions = walk_indexed_column(session, &[base.as_slice(), &[10]].concat())?;
     let ports = walk_indexed_column(session, &[base.as_slice(), &[7]].concat())?;
@@ -163,7 +206,9 @@ fn discover_lldp_neighbors(session: &mut SyncSession) -> Result<Vec<SnmpNeighbor
     let mut rows = Vec::new();
     for (suffix, remote_system) in systems {
         let parts = suffix.split('.').collect::<Vec<_>>();
-        if parts.len() != 3 { continue; }
+        if parts.len() != 3 {
+            continue;
+        }
         rows.push(SnmpNeighbor {
             local_port: parts[1].to_string(),
             remote_system,
@@ -177,46 +222,58 @@ fn discover_lldp_neighbors(session: &mut SyncSession) -> Result<Vec<SnmpNeighbor
 
 fn discover_vlans(session: &mut SyncSession) -> Result<Vec<SnmpVlan>, String> {
     // Q-BRIDGE-MIB static VLAN names, and per-port PVIDs from Q-BRIDGE-MIB.
-    let names = walk_indexed_column(session, &[1,3,6,1,2,1,17,7,1,4,3,1,1])?;
-    let pvids = walk_indexed_column(session, &[1,3,6,1,2,1,17,7,1,4,5,1,1])?;
-    let mut members: std::collections::BTreeMap<String, Vec<String>> = std::collections::BTreeMap::new();
+    let names = walk_indexed_column(session, &[1, 3, 6, 1, 2, 1, 17, 7, 1, 4, 3, 1, 1])?;
+    let pvids = walk_indexed_column(session, &[1, 3, 6, 1, 2, 1, 17, 7, 1, 4, 5, 1, 1])?;
+    let mut members: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
     for (port, vlan) in pvids {
         members.entry(vlan).or_default().push(port);
     }
     let mut ids = std::collections::BTreeSet::new();
     ids.extend(names.keys().cloned());
     ids.extend(members.keys().cloned());
-    Ok(ids.into_iter().map(|vlan_id| SnmpVlan {
-        name: names.get(&vlan_id).cloned().unwrap_or_else(|| "—".into()),
-        member_ports: members.get(&vlan_id).map(|ports| ports.join(", ")).unwrap_or_else(|| "—".into()),
-        vlan_id,
-    }).collect())
+    Ok(ids
+        .into_iter()
+        .map(|vlan_id| SnmpVlan {
+            name: names.get(&vlan_id).cloned().unwrap_or_else(|| "—".into()),
+            member_ports: members
+                .get(&vlan_id)
+                .map(|ports| ports.join(", "))
+                .unwrap_or_else(|| "—".into()),
+            vlan_id,
+        })
+        .collect())
 }
 
 fn discover_interfaces(session: &mut SyncSession) -> Result<Vec<SnmpInterface>, String> {
     // IF-MIB columns, indexed by ifIndex.
-    let descriptions = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,2])?;
-    let macs = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,6])?;
-    let mtu = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,4])?;
-    let speed = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,5])?;
-    let admin = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,7])?;
-    let oper = walk_interface_column(session, &[1,3,6,1,2,1,2,2,1,8])?;
+    let descriptions = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 2])?;
+    let macs = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 6])?;
+    let mtu = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 4])?;
+    let speed = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 5])?;
+    let admin = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 7])?;
+    let oper = walk_interface_column(session, &[1, 3, 6, 1, 2, 1, 2, 2, 1, 8])?;
 
     let mut rows = Vec::new();
     for (index, description) in descriptions {
-        let status = |map: &std::collections::BTreeMap<u32, String>| {
-            match map.get(&index).map(String::as_str) {
-                Some("1") => "Up".to_string(),
-                Some("2") => "Down".to_string(),
-                Some("3") => "Testing".to_string(),
-                Some(value) => value.to_string(),
-                None => "Unknown".to_string(),
-            }
+        let status = |map: &std::collections::BTreeMap<u32, String>| match map
+            .get(&index)
+            .map(String::as_str)
+        {
+            Some("1") => "Up".to_string(),
+            Some("2") => "Down".to_string(),
+            Some("3") => "Testing".to_string(),
+            Some(value) => value.to_string(),
+            None => "Unknown".to_string(),
         };
         rows.push(SnmpInterface {
             index,
             description,
-            mac_address: macs.get(&index).cloned().filter(|value| !value.is_empty()).unwrap_or_else(|| "—".into()),
+            mac_address: macs
+                .get(&index)
+                .cloned()
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "—".into()),
             admin_status: status(&admin),
             oper_status: status(&oper),
             mtu: mtu.get(&index).cloned().unwrap_or_else(|| "—".into()),
@@ -250,13 +307,8 @@ pub fn probe_system(credentials: SnmpV3Credentials) -> Result<SnmpSystemInfo, St
         privacy_password: credentials.privacy_password.as_bytes().to_vec(),
     });
 
-    let mut session = SyncSession::new_v3(
-        &target,
-        Some(Duration::from_secs(3)),
-        0,
-        security,
-    )
-    .map_err(|error| format!("Could not create SNMPv3 session: {error}"))?;
+    let mut session = SyncSession::new_v3(&target, Some(Duration::from_secs(3)), 0, security)
+        .map_err(|error| format!("Could not create SNMPv3 session: {error}"))?;
 
     session
         .init()
@@ -301,7 +353,54 @@ mod tests {
 
     #[test]
     fn system_oids_have_expected_standard_lengths() {
-        assert_eq!(Oid::from(&[1, 3, 6, 1, 2, 1, 1, 1, 0]).unwrap().to_string(), "1.3.6.1.2.1.1.1.0");
-        assert_eq!(Oid::from(&[1, 3, 6, 1, 2, 1, 1, 5, 0]).unwrap().to_string(), "1.3.6.1.2.1.1.5.0");
+        assert_eq!(
+            Oid::from(&[1, 3, 6, 1, 2, 1, 1, 1, 0]).unwrap().to_string(),
+            "1.3.6.1.2.1.1.1.0"
+        );
+        assert_eq!(
+            Oid::from(&[1, 3, 6, 1, 2, 1, 1, 5, 0]).unwrap().to_string(),
+            "1.3.6.1.2.1.1.5.0"
+        );
+    }
+
+    #[test]
+    fn rejects_incomplete_snmpv3_credentials_before_querying() {
+        let error = probe_system(SnmpV3Credentials {
+            target: "not-an-ip".into(),
+            username: "monitor".into(),
+            authentication_password: "authpass1".into(),
+            privacy_password: "privpass1".into(),
+        })
+        .expect_err("hostname targets are rejected");
+        assert!(error.contains("IPv4 or IPv6"));
+
+        let error = probe_system(SnmpV3Credentials {
+            target: "192.0.2.10".into(),
+            username: " ".into(),
+            authentication_password: "authpass1".into(),
+            privacy_password: "privpass1".into(),
+        })
+        .expect_err("blank usernames are rejected");
+        assert!(error.contains("username"));
+
+        let error = probe_system(SnmpV3Credentials {
+            target: "192.0.2.10".into(),
+            username: "monitor".into(),
+            authentication_password: "short".into(),
+            privacy_password: "privpass1".into(),
+        })
+        .expect_err("short passphrases are rejected");
+        assert!(error.contains("8 characters"));
+    }
+
+    #[test]
+    fn parses_dotted_snmp_oids_and_rejects_invalid_components() {
+        assert_eq!(
+            oid_from_dotted("1.3.6.1.2.1.2.2.1.2.7")
+                .unwrap()
+                .to_string(),
+            "1.3.6.1.2.1.2.2.1.2.7"
+        );
+        assert!(oid_from_dotted("1.3.6.1.2.1.2.2.1.2.x").is_err());
     }
 }
