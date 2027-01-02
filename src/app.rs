@@ -2952,6 +2952,7 @@ impl eframe::App for WitnApp {
                 }
                 egui::ScrollArea::both()
                     .auto_shrink([false, false])
+                    .min_scrolled_height(220.0)
                     .max_height(720.0)
                     .show(ui, |ui| {
                         let table_width = 1160.0_f32.max(ui.available_width());
