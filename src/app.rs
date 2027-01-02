@@ -686,8 +686,10 @@ pub struct WitnApp {
     gateway_ip: Option<Ipv4Addr>,
     theme_mode: u8,
     fingerprint_busy: bool,
-    fingerprint_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
+    fingerprint_receiver: Option<Receiver<crate::fingerprint::FingerprintEvent>>,
     fingerprint_notice: Option<String>,
+    fingerprint_checked: usize,
+    fingerprint_total: usize,
     history_open: bool,
     help_open: bool,
     history_entries: Vec<crate::history::HistoryEntry>,
@@ -997,7 +999,11 @@ impl WitnApp {
                 let (tx, rx) = mpsc::channel();
                 self.fingerprint_receiver = Some(rx);
                 self.fingerprint_busy = true;
-                self.fingerprint_notice = Some("Native fingerprinting is checking common TCP services and collecting application-level OS evidence.".into());
+                self.fingerprint_checked = 0;
+                self.fingerprint_total = 0;
+                self.fingerprint_notice = Some(
+                    "Preparing targets for native service fingerprinting.".into(),
+                );
                 crate::fingerprint::start_scan(networks, tx);
             }
             Err(message) => self.fingerprint_notice = Some(message),
@@ -1008,74 +1014,97 @@ impl WitnApp {
         let Some(receiver) = self.fingerprint_receiver.take() else {
             return;
         };
-        match receiver.try_recv() {
-            Ok(Ok(found)) => {
-                let count = found.len();
-                for incoming in found {
-                    if let Some(existing) = self
-                        .devices
-                        .iter_mut()
-                        .find(|device| device.ip == incoming.ip)
-                    {
-                        if existing.hostname.is_none() && incoming.hostname.is_some() {
-                            existing.hostname = incoming.hostname;
-                            existing.hostname_source = incoming.hostname_source;
-                        }
-                        if existing.mac_address.is_none() {
-                            existing.mac_address = incoming.mac_address;
-                        }
-                        if incoming.manufacturer.is_some() {
-                            existing.manufacturer = incoming.manufacturer;
-                        }
-                        if incoming.os_fingerprint.is_some() {
-                            existing.os_fingerprint = incoming.os_fingerprint;
-                            existing.os_fingerprint_source = incoming.os_fingerprint_source;
-                            existing.os_accuracy = incoming.os_accuracy;
-                        }
-                        if incoming.device_type.is_some() {
-                            existing.device_type = incoming.device_type;
-                            existing.device_type_source = incoming.device_type_source;
-                        }
-                        for port in incoming.open_ports {
-                            if !existing.open_ports.contains(&port) {
-                                existing.open_ports.push(port);
-                            }
-                        }
-                        existing.open_ports.sort_unstable();
-                        for service in incoming.services {
-                            if !existing.services.contains(&service) {
-                                existing.services.push(service);
-                            }
-                        }
-                        crate::scanner::enrich_device_identity(existing);
+        let mut keep_receiver = true;
+        loop {
+            match receiver.try_recv() {
+                Ok(crate::fingerprint::FingerprintEvent::Progress { completed, total }) => {
+                    self.fingerprint_checked = completed;
+                    self.fingerprint_total = total;
+                    self.fingerprint_notice = Some(if total == 0 {
+                        "No target addresses to fingerprint.".into()
                     } else {
-                        self.devices.push(incoming);
+                        format!("Fingerprinting hosts: {completed} of {total} checked.")
+                    });
+                }
+                Ok(crate::fingerprint::FingerprintEvent::Finished(Ok(found))) => {
+                    let count = found.len();
+                    for incoming in found {
+                        if let Some(existing) = self
+                            .devices
+                            .iter_mut()
+                            .find(|device| device.ip == incoming.ip)
+                        {
+                            if existing.hostname.is_none() && incoming.hostname.is_some() {
+                                existing.hostname = incoming.hostname;
+                                existing.hostname_source = incoming.hostname_source;
+                            }
+                            if existing.mac_address.is_none() {
+                                existing.mac_address = incoming.mac_address;
+                            }
+                            if incoming.manufacturer.is_some() {
+                                existing.manufacturer = incoming.manufacturer;
+                            }
+                            if incoming.os_fingerprint.is_some() {
+                                existing.os_fingerprint = incoming.os_fingerprint;
+                                existing.os_fingerprint_source = incoming.os_fingerprint_source;
+                                existing.os_accuracy = incoming.os_accuracy;
+                            }
+                            if incoming.device_type.is_some() {
+                                existing.device_type = incoming.device_type;
+                                existing.device_type_source = incoming.device_type_source;
+                            }
+                            for port in incoming.open_ports {
+                                if !existing.open_ports.contains(&port) {
+                                    existing.open_ports.push(port);
+                                }
+                            }
+                            existing.open_ports.sort_unstable();
+                            for service in incoming.services {
+                                if !existing.services.contains(&service) {
+                                    existing.services.push(service);
+                                }
+                            }
+                            crate::scanner::enrich_device_identity(existing);
+                        } else {
+                            self.devices.push(incoming);
+                        }
                     }
+                    self.label_default_gateway();
+                    self.fingerprint_notice = Some(format!(
+                        "Native fingerprinting complete. {count} responsive hosts imported or updated."
+                    ));
+                    if let Err(message) =
+                        crate::history::update_latest_scan_devices(&self.devices)
+                    {
+                        self.history_error = Some(message);
+                    } else {
+                        self.history_error = None;
+                        self.history_entries = crate::history::list_scans().unwrap_or_default();
+                    }
+                    self.fingerprint_busy = false;
+                    keep_receiver = false;
+                    break;
                 }
-                self.label_default_gateway();
-                self.fingerprint_notice = Some(format!(
-                    "Native fingerprinting complete. {count} responsive hosts imported or updated."
-                ));
-                if let Err(message) = crate::history::update_latest_scan_devices(&self.devices) {
-                    self.history_error = Some(message);
-                } else {
-                    self.history_error = None;
-                    self.history_entries = crate::history::list_scans().unwrap_or_default();
+                Ok(crate::fingerprint::FingerprintEvent::Finished(Err(error))) => {
+                    self.fingerprint_notice = Some(error);
+                    self.fingerprint_busy = false;
+                    keep_receiver = false;
+                    break;
                 }
-                self.fingerprint_busy = false;
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.fingerprint_notice =
+                        Some("Native fingerprinting worker stopped unexpectedly.".into());
+                    self.fingerprint_busy = false;
+                    keep_receiver = false;
+                    break;
+                }
             }
-            Ok(Err(error)) => {
-                self.fingerprint_notice = Some(error);
-                self.fingerprint_busy = false;
-            }
-            Err(mpsc::TryRecvError::Empty) => {
-                self.fingerprint_receiver = Some(receiver);
-                ctx.request_repaint_after(std::time::Duration::from_millis(200));
-            }
-            Err(mpsc::TryRecvError::Disconnected) => {
-                self.fingerprint_notice =
-                    Some("Native fingerprinting worker stopped unexpectedly.".into());
-                self.fingerprint_busy = false;
+        }
+        if keep_receiver {
+            self.fingerprint_receiver = Some(receiver);
+            if self.fingerprint_busy {
+                ctx.request_repaint_after(std::time::Duration::from_millis(120));
             }
         }
     }
