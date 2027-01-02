@@ -114,7 +114,7 @@ fn device_type_label(device: &Device) -> &str {
     let os = device.os_fingerprint.as_deref().unwrap_or("").to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
 
-    if ["cisco", "juniper", "aruba", "fortinet", "palo alto", "ubiquiti", "ruckus", "extreme"]
+    if ["cisco", "juniper", "aruba", "fortinet", "palo alto", "ubiquiti", "ruckus", "extreme", "mikrotik"]
         .iter().any(|vendor| manufacturer.contains(vendor)) {
         "Network infrastructure"
     } else if os.contains("windows") {
