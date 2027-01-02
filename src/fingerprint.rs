@@ -20,6 +20,11 @@ use tokio::{
     time::timeout,
 };
 
+pub enum FingerprintEvent {
+    Progress { completed: usize, total: usize },
+    Finished(Result<Vec<Device>, String>),
+}
+
 const MAX_TARGETS: usize = 1_024;
 const HOST_CONCURRENCY: usize = 48;
 const PORT_CONCURRENCY: usize = 16;
@@ -39,7 +44,7 @@ const COMMON_PORTS: &[u16] = &[
     8443, 8888, 9000, 9001, 9042, 9090, 9091, 9200, 9300, 9418, 9443, 10000, 11211, 27017,
 ];
 
-pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, String>>) {
+pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<FingerprintEvent>) {
     thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -48,9 +53,9 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
         {
             Ok(runtime) => runtime,
             Err(error) => {
-                let _ = sender.send(Err(format!(
+                let _ = sender.send(FingerprintEvent::Finished(Err(format!(
                     "Could not start native fingerprinting: {error}"
-                )));
+                ))));
                 return;
             }
         };
@@ -65,12 +70,17 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
                 }
             }
             if unique_hosts.len() > MAX_TARGETS {
-                let _ = sender.send(Err(format!(
+                let _ = sender.send(FingerprintEvent::Finished(Err(format!(
                     "Native service fingerprinting is limited to {MAX_TARGETS} target addresses per run. Narrow the target ranges."
-                )));
+                ))));
                 return;
             }
 
+            let total = unique_hosts.len();
+            let _ = sender.send(FingerprintEvent::Progress {
+                completed: 0,
+                total,
+            });
             let host_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(HOST_CONCURRENCY));
             let netbios_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(16));
             let mut tasks = JoinSet::new();
@@ -84,15 +94,20 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
             }
 
             let mut devices = Vec::new();
+            let mut completed = 0usize;
             while let Some(result) = tasks.join_next().await {
                 match result {
                     Ok(Some(device)) => devices.push(device),
                     Ok(None) => {}
                     Err(error) => {
-                        let _ = sender.send(Err(format!("A fingerprint worker failed: {error}")));
+                        let _ = sender.send(FingerprintEvent::Finished(Err(format!(
+                            "A fingerprint worker failed: {error}"
+                        ))));
                         return;
                     }
                 }
+                completed += 1;
+                let _ = sender.send(FingerprintEvent::Progress { completed, total });
             }
             let neighbors = tokio::task::spawn_blocking(scanner::read_arp_cache)
                 .await
@@ -108,7 +123,7 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
                 }
             }
             devices.sort_by_key(|device| device.ip);
-            let _ = sender.send(Ok(devices));
+            let _ = sender.send(FingerprintEvent::Finished(Ok(devices)));
         });
     });
 }
