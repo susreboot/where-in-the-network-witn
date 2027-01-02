@@ -702,6 +702,8 @@ mod tests {
     #[test]
     fn identifies_known_manufacturer_prefixes() {
         assert_eq!(super::manufacturer_for_mac("00:1B:63:12:34:56").as_deref(), Some("Apple"));
+        assert_eq!(super::manufacturer_for_mac("00:26:BB:12:34:56").as_deref(), Some("Apple"));
+        assert_eq!(super::manufacturer_for_mac("78:1F:DB:12:34:56").as_deref(), Some("Samsung"));
         assert_eq!(super::manufacturer_for_mac("00:50:56:12:34:56").as_deref(), Some("VMware"));
         assert_eq!(super::manufacturer_for_mac("AA:BB:CC:DD:EE:FF"), None);
     }
