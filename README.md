@@ -185,6 +185,10 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Add optional ICMP echo host discovery with a bounded one-ping probe and distinct response evidence.
 - [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
 - [x] Improve hostname, OS, MAC, and device-type enrichment with bounded PTR/NetBIOS resolution, normalized MAC addresses, expanded offline OUI hints, native service-banner and protocol fingerprints, and clearly sourced port-based heuristics.
+- [x] Replace external Nmap enrichment with native bounded scanning of 100 common TCP ports and read-only application protocol probes.
+- [ ] Add TLS handshake, certificate metadata, ALPN, and HTTPS service/version identification.
+- [ ] Add optional TCP/IP stack OS fingerprinting using packet capture, with explicit privilege and driver requirements.
+- [ ] Expand native service signatures and version matching beyond the initial protocol set.
 - [ ] Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.
 - [ ] Add reciprocal LLDP validation and CDP where supported.
 
