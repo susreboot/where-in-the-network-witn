@@ -31,14 +31,12 @@ const MAX_RESPONSE: usize = 4_096;
 // explicit rather than claiming to reproduce Nmap's continually updated
 // nmap-services frequency database.
 const COMMON_PORTS: &[u16] = &[
-    21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 179, 199, 389, 427, 443,
-    445, 465, 513, 514, 515, 543, 548, 554, 587, 631, 636, 873, 902, 990, 993,
-    995, 1025, 1026, 1027, 1028, 1110, 1433, 1521, 1720, 1723, 1755, 1900,
-    2000, 2001, 2049, 2121, 2222, 2375, 2376, 2483, 2484, 3000, 3128, 3268,
-    3269, 3306, 3389, 3690, 4000, 4443, 4567, 5000, 5001, 5060, 5061, 5222,
-    5432, 5555, 5601, 5672, 5900, 5985, 5986, 6000, 6379, 6443, 6667, 7001,
-    7002, 7443, 8000, 8008, 8080, 8081, 8088, 8443, 8888, 9000, 9001, 9042,
-    9090, 9091, 9200, 9300, 9418, 9443, 10000, 11211, 27017,
+    21, 22, 23, 25, 53, 80, 110, 111, 135, 139, 143, 179, 199, 389, 427, 443, 445, 465, 513, 514,
+    515, 543, 548, 554, 587, 631, 636, 873, 902, 990, 993, 995, 1025, 1026, 1027, 1028, 1110, 1433,
+    1521, 1720, 1723, 1755, 1900, 2000, 2001, 2049, 2121, 2222, 2375, 2376, 2483, 2484, 3000, 3128,
+    3268, 3269, 3306, 3389, 3690, 4000, 4443, 4567, 5000, 5001, 5060, 5061, 5222, 5432, 5555, 5601,
+    5672, 5900, 5985, 5986, 6000, 6379, 6443, 6667, 7001, 7002, 7443, 8000, 8008, 8080, 8081, 8088,
+    8443, 8888, 9000, 9001, 9042, 9090, 9091, 9200, 9300, 9418, 9443, 10000, 11211, 27017,
 ];
 
 pub fn start_scan(
@@ -53,7 +51,9 @@ pub fn start_scan(
         {
             Ok(runtime) => runtime,
             Err(error) => {
-                let _ = sender.send(Err(format!("Could not start native fingerprinting: {error}")));
+                let _ = sender.send(Err(format!(
+                    "Could not start native fingerprinting: {error}"
+                )));
                 return;
             }
         };
@@ -138,12 +138,17 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
                 services.push(service);
             }
             if let Some(candidate) = candidate_os {
-                if os_guess.as_ref().map_or(true, |current| candidate.1 > current.1) {
+                if os_guess
+                    .as_ref()
+                    .map_or(true, |current| candidate.1 > current.1)
+                {
                     os_guess = Some(candidate);
                 }
             }
         } else if let Some(name) = service_name(port) {
-            services.push(format!("{port}/tcp: {name} (port-based identification only)"));
+            services.push(format!(
+                "{port}/tcp: {name} (port-based identification only)"
+            ));
         }
     }
 
@@ -158,7 +163,9 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
         icmp_response_ms: None,
         udp_responsive_ports: Vec::new(),
         os_fingerprint: os_guess.as_ref().map(|guess| guess.0.clone()),
-        os_fingerprint_source: os_guess.as_ref().map(|_| "Native application/service fingerprint".into()),
+        os_fingerprint_source: os_guess
+            .as_ref()
+            .map(|_| "Native application/service fingerprint".into()),
         os_accuracy: None,
         device_type: None,
         device_type_source: None,
@@ -191,8 +198,8 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
         }
         3389 => {
             let request = [
-                0x03, 0x00, 0x00, 0x13, 0x0e, 0xe0, 0x00, 0x00, 0x00, 0x00,
-                0x00, 0x01, 0x00, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00,
+                0x03, 0x00, 0x00, 0x13, 0x0e, 0xe0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x08,
+                0x00, 0x03, 0x00, 0x00, 0x00,
             ];
             let _ = timeout(IO_TIMEOUT, stream.write_all(&request)).await;
             read_limited(&mut stream).await
@@ -225,7 +232,10 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
     let lower = trimmed.to_ascii_lowercase();
 
     if port == 3389 && bytes.len() >= 7 && bytes[0] == 0x03 && bytes[5] == 0xd0 {
-        return Some(("3389/tcp: Remote Desktop Protocol (RDP; X.224 response)".into(), None));
+        return Some((
+            "3389/tcp: Remote Desktop Protocol (RDP; X.224 response)".into(),
+            None,
+        ));
     }
     if port == 445 {
         if let Some(dialect) = smb2_dialect(&bytes) {
@@ -234,22 +244,40 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
                 None,
             ));
         }
-        return Some(("445/tcp: SMB service (response received; dialect not identified)".into(), None));
+        return Some((
+            "445/tcp: SMB service (response received; dialect not identified)".into(),
+            None,
+        ));
     }
     if port == 5432 && matches!(bytes.first().copied(), Some(b'S' | b'N')) {
-        let detail = if bytes[0] == b'S' { "TLS supported" } else { "TLS not supported" };
-        return Some((format!("5432/tcp: PostgreSQL (SSL negotiation; {detail})"), None));
+        let detail = if bytes[0] == b'S' {
+            "TLS supported"
+        } else {
+            "TLS not supported"
+        };
+        return Some((
+            format!("5432/tcp: PostgreSQL (SSL negotiation; {detail})"),
+            None,
+        ));
     }
     if port == 6379 && (lower.contains("redis_version:") || lower.starts_with("-noauth")) {
         let version = extract_line_value(trimmed, "redis_version:");
         let os = extract_line_value(trimmed, "os:");
-        let detail = [version, os].into_iter().flatten().collect::<Vec<_>>().join(", ");
+        let detail = [version, os]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(", ");
         let candidate = os
             .as_deref()
             .and_then(os_from_banner)
             .map(|name| (name.to_string(), 82));
         return Some((
-            if detail.is_empty() { "6379/tcp: Redis".into() } else { format!("6379/tcp: Redis ({detail})") },
+            if detail.is_empty() {
+                "6379/tcp: Redis".into()
+            } else {
+                format!("6379/tcp: Redis ({detail})")
+            },
             candidate,
         ));
     }
@@ -263,11 +291,20 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
         return Some((format!("5900/tcp: VNC ({})", first_line(trimmed)), None));
     }
 
-    if port == 80 || matches!(port, 8000 | 8008 | 8080 | 8081 | 8088 | 8888 | 9000 | 9090 | 9200 | 10000) {
+    if port == 80
+        || matches!(
+            port,
+            8000 | 8008 | 8080 | 8081 | 8088 | 8888 | 9000 | 9090 | 9200 | 10000
+        )
+    {
         if lower.starts_with("http/") {
             let server = header_value(trimmed, "server");
             let powered = header_value(trimmed, "x-powered-by");
-            let detail = [server, powered].into_iter().flatten().collect::<Vec<_>>().join("; ");
+            let detail = [server, powered]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join("; ");
             let os = detail_os_guess(&detail);
             let service = if detail.is_empty() {
                 format!("{port}/tcp: HTTP")
@@ -284,7 +321,13 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
     let first = first_line(trimmed);
     let clean = clean_detail(first);
     if clean.is_empty() {
-        return Some((format!("{port}/tcp: {}", service_name(port).unwrap_or("unknown service")), None));
+        return Some((
+            format!(
+                "{port}/tcp: {}",
+                service_name(port).unwrap_or("unknown service")
+            ),
+            None,
+        ));
     }
 
     let (name, os) = identify_banner(port, &lower, &clean);
@@ -293,7 +336,10 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
 
 async fn read_limited(stream: &mut TcpStream) -> Option<Vec<u8>> {
     let mut buffer = vec![0u8; MAX_RESPONSE];
-    let count = timeout(IO_TIMEOUT, stream.read(&mut buffer)).await.ok()?.ok()?;
+    let count = timeout(IO_TIMEOUT, stream.read(&mut buffer))
+        .await
+        .ok()?
+        .ok()?;
     buffer.truncate(count);
     Some(buffer)
 }
@@ -314,11 +360,17 @@ fn identify_banner(port: u16, lower: &str, banner: &str) -> (&'static str, Optio
     };
 
     let os = if lower.contains("ubuntu") || lower.contains("debian") || lower.contains("alpine") {
-        Some(("Linux (distribution identified by service banner)".into(), 84))
+        Some((
+            "Linux (distribution identified by service banner)".into(),
+            84,
+        ))
     } else if lower.contains("freebsd") || lower.contains("openbsd") || lower.contains("netbsd") {
         Some(("BSD Unix (identified by service banner)".into(), 84))
     } else if lower.contains("microsoft") || lower.contains("windows") || lower.contains("iis") {
-        Some(("Microsoft Windows (identified by service banner)".into(), 84))
+        Some((
+            "Microsoft Windows (identified by service banner)".into(),
+            84,
+        ))
     } else if lower.contains("junos") || lower.contains("juniper") {
         Some(("Juniper Junos (identified by service banner)".into(), 90))
     } else if lower.contains("cisco ios") || lower.contains("cisco") {
@@ -484,7 +536,10 @@ mod tests {
     fn mysql_greeting_version_is_extracted() {
         let mut packet = vec![0, 0, 0, 10, 10];
         packet.extend_from_slice(b"8.0.36\0");
-        assert_eq!(mysql_version(&packet).as_deref(), Some("MySQL-compatible server 8.0.36"));
+        assert_eq!(
+            mysql_version(&packet).as_deref(),
+            Some("MySQL-compatible server 8.0.36")
+        );
     }
 
     #[test]
@@ -512,8 +567,7 @@ mod tests {
     #[test]
     fn curated_common_port_set_contains_one_hundred_unique_ports() {
         assert_eq!(super::COMMON_PORTS.len(), 100);
-        let unique: std::collections::BTreeSet<u16> =
-            super::COMMON_PORTS.iter().copied().collect();
+        let unique: std::collections::BTreeSet<u16> = super::COMMON_PORTS.iter().copied().collect();
         assert_eq!(unique.len(), 100);
     }
 }
