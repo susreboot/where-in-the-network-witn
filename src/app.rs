@@ -2950,124 +2950,71 @@ impl eframe::App for WitnApp {
                 {
                     ui.colored_label(warning(), "Enter a valid TCP port number from 1 to 65535.");
                 }
-                let inventory_width = ui.available_width();
-                let card_columns: usize = if inventory_width >= 1_100.0 {
-                    4
-                } else if inventory_width >= 620.0 {
-                    2
-                } else {
-                    1
-                };
-                let card_width = ((inventory_width
-                    - 12.0 * (card_columns.saturating_sub(1) as f32))
-                    / card_columns as f32)
-                    .max(150.0);
-                let card_content_width = (card_width - 20.0).max(130.0);
-                egui::ScrollArea::vertical()
+                egui::ScrollArea::both()
                     .auto_shrink([false, false])
-                    .max_width(pane_width(ui))
-                    .max_height(520.0)
+                    .max_height(420.0)
                     .show(ui, |ui| {
-                        egui::Grid::new("devices_grid")
-                            .num_columns(card_columns)
-                            .spacing([12.0, 12.0])
+                        let table_width = 1160.0_f32.max(ui.available_width());
+                        ui.set_min_width(table_width);
+                        egui::Grid::new("discovered_devices_table")
+                            .num_columns(8)
+                            .striped(true)
+                            .min_col_width(72.0)
+                            .max_col_width(360.0)
+                            .spacing([12.0, 8.0])
                             .show(ui, |ui| {
-                                for (index, device) in visible_devices.iter().enumerate() {
-                                    egui::Frame::new()
-                                        .fill(if self.selected == Some(device.ip) {
-                                            panel_alt()
-                                        } else {
-                                            panel()
-                                        })
-                                        .stroke(egui::Stroke::new(
-                                            if self.selected == Some(device.ip) {
-                                                1.5
-                                            } else {
-                                                1.0
-                                            },
-                                            if self.selected == Some(device.ip) {
-                                                cyan()
-                                            } else {
-                                                border()
-                                            },
-                                        ))
-                                        .corner_radius(egui::CornerRadius::same(9))
-                                        .inner_margin(10.0)
-                                        .show(ui, |ui| {
-                                            ui.set_width(card_content_width);
-                                            if ui
-                                                .selectable_label(
-                                                    self.selected == Some(device.ip),
-                                                    egui::RichText::new(device.ip.to_string())
-                                                        .monospace()
-                                                        .strong()
-                                                        .size(13.0)
-                                                        .color(cyan()),
-                                                )
-                                                .clicked()
-                                            {
-                                                self.selected = Some(device.ip);
-                                            }
-                                            ui.label(
-                                                egui::RichText::new(
-                                                    device.hostname
-                                                        .as_deref()
-                                                        .unwrap_or("Hostname not resolved"),
-                                                )
-                                                .size(11.0)
-                                                .strong(),
-                                            );
-                                            ui.label(
-                                                egui::RichText::new(format!(
-                                                    "{}  ·  {}",
-                                                    device.manufacturer
-                                                        .as_deref()
-                                                        .unwrap_or("Unknown vendor"),
-                                                    device_type_label(device)
-                                                ))
-                                                .size(9.5)
-                                                .color(muted()),
-                                            );
-                                            ui.label(
-                                                egui::RichText::new(format!(
-                                                    "OS: {}",
-                                                    device.os_fingerprint
-                                                        .as_deref()
-                                                        .unwrap_or("Not identified")
-                                                ))
-                                                .size(10.0)
-                                                .color(white()),
-                                            );
-                                            ui.label(
-                                                egui::RichText::new(format!(
-                                                    "TCP: {}",
-                                                    if device.open_ports.is_empty() {
-                                                        "None detected".to_string()
-                                                    } else {
-                                                        device
-                                                            .open_ports
-                                                            .iter()
-                                                            .map(u16::to_string)
-                                                            .collect::<Vec<_>>()
-                                                            .join(", ")
-                                                    }
-                                                ))
-                                                .size(9.5)
-                                                .color(muted()),
-                                            );
-                                            if !device.services.is_empty() {
-                                                ui.label(
-                                                    egui::RichText::new(
-                                                        device.services.join(" · "),
-                                                    )
-                                                    .size(9.0)
-                                                    .color(muted()),
-                                                );
-                                            }
-                                        });
-                                    if (index + 1) % card_columns == 0 {
-                                        ui.end_row();
+                                for heading in ["IP ADDRESS", "HOSTNAME", "MAC ADDRESS", "MANUFACTURER", "DEVICE TYPE", "OPERATING SYSTEM", "OPEN TCP PORTS", "RESPONSE"] {
+                                    ui.label(egui::RichText::new(heading).size(9.5).strong().color(cyan()));
+                                }
+                                ui.end_row();
+
+                                for device in &visible_devices {
+                                    let selected = self.selected == Some(device.ip);
+                                    let ip = egui::Button::new(
+                                        egui::RichText::new(device.ip.to_string())
+                                            .monospace()
+                                            .strong()
+                                            .color(if selected { cyan() } else { white() })
+                                    )
+                                    .fill(if selected { panel_alt() } else { egui::Color32::TRANSPARENT })
+                                    .stroke(egui::Stroke::new(
+                                        if selected { 1.0 } else { 0.0 },
+                                        if selected { cyan() } else { egui::Color32::TRANSPARENT }
+                                    ));
+                                    if ui.add(ip).clicked() {
+                                        self.selected = Some(device.ip);
                                     }
+                                    ui.label(egui::RichText::new(
+                                        device.hostname.as_deref().unwrap_or("—")
+                                    ).size(10.5).color(white()));
+                                    ui.label(egui::RichText::new(
+                                        device.mac_address.as_deref().unwrap_or("—")
+                                    ).size(10.0).monospace().color(muted()));
+                                    ui.label(egui::RichText::new(
+                                        device.manufacturer.as_deref().unwrap_or("Unknown")
+                                    ).size(10.0).color(white()));
+                                    ui.label(egui::RichText::new(device_type_label(device))
+                                        .size(10.0).color(muted()));
+                                    ui.label(egui::RichText::new(
+                                        device.os_fingerprint.as_deref().unwrap_or("Not identified")
+                                    ).size(10.0).color(white()));
+                                    let ports = if device.open_ports.is_empty() {
+                                        "—".to_string()
+                                    } else {
+                                        device.open_ports.iter()
+                                            .map(u16::to_string)
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    };
+                                    ui.label(egui::RichText::new(ports)
+                                        .size(10.0).monospace().color(muted()));
+                                    let response = device.response_ms
+                                        .map(|ms| format!("{ms} ms"))
+                                        .or_else(|| device.icmp_response_ms.map(|ms| format!("{ms} ms ICMP")))
+                                        .unwrap_or_else(|| "Observed".to_string());
+                                    ui.label(egui::RichText::new(response)
+                                        .size(10.0).color(muted()));
+                                    ui.end_row();
                                 }
                             });
                     });
