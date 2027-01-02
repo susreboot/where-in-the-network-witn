@@ -8,7 +8,9 @@ Project site: [https://susreboot.github.io/where-in-the-network-witn/](https://s
 
 ## Current status
 
-Early development — v0.6.4 preview.
+Early development — v0.6.5 preview.
+
+The v0.6.5 maintenance release fixes the discovered-device inventory viewport so multiple device rows are visible without requiring the user to scroll immediately. It also applies the formatting correction required by the Windows CI workflow.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -186,7 +188,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
 - [x] Improve hostname, OS, MAC, and device-type enrichment with bounded PTR/NetBIOS resolution, normalized MAC addresses, expanded offline OUI hints, native service-banner and protocol fingerprints, and clearly sourced port-based heuristics.
 - [x] Replace external Nmap enrichment with native bounded scanning of 100 common TCP ports and read-only application protocol probes.
-- [x] Add live fingerprint progress reporting and a multi-row discovered-device table.
+- [x] Add live fingerprint progress reporting and a multi-row discovered-device table with a taller viewport that displays multiple device rows at once.
 - [ ] Add TLS handshake, certificate metadata, ALPN, and HTTPS service/version identification.
 - [ ] Add optional TCP/IP stack OS fingerprinting using packet capture, with explicit privilege and driver requirements.
 - [ ] Expand native service signatures and version matching beyond the initial protocol set.
