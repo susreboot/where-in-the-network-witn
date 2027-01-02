@@ -376,6 +376,7 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
         .to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
     let ports = &device.open_ports;
+    let os_evidence_source = device.os_fingerprint_source.as_deref().unwrap_or("OS fingerprint");
 
     let (kind, source) = if hostname_looks_like_router(&hostname) {
         (Some("Router candidate"), Some("Hostname"))
@@ -406,19 +407,19 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     {
         (Some("Printer candidate"), Some("TCP ports / services"))
     } else if os.contains("router") || os.contains("switch") || os.contains("firewall") {
-        (Some("Network appliance"), Some("Nmap OS fingerprint"))
+        (Some("Network appliance"), Some(os_evidence_source))
     } else if os.contains("windows server") {
-        (Some("Windows server"), Some("Nmap OS fingerprint"))
+        (Some("Windows server"), Some(os_evidence_source))
     } else if os.contains("windows")
         && device.os_fingerprint_source.as_deref() == Some("TCP port heuristic")
     {
         (Some("Windows host candidate"), Some("TCP port heuristic"))
     } else if os.contains("windows") {
-        (Some("Windows endpoint"), Some("Nmap OS fingerprint"))
+        (Some("Windows endpoint"), Some(os_evidence_source))
     } else if os.contains("linux") || os.contains("unix") || os.contains("freebsd") {
-        (Some("Linux / Unix system"), Some("Nmap OS fingerprint"))
+        (Some("Linux / Unix system"), Some(os_evidence_source))
     } else if os.contains("mac os") || os.contains("macos") {
-        (Some("Apple system"), Some("Nmap OS fingerprint"))
+        (Some("Apple system"), Some(os_evidence_source))
     } else if ports.contains(&830) {
         (
             Some("Network management endpoint candidate"),
