@@ -182,9 +182,9 @@ The SNMP view's LLDP neighborhood is different: its neighbor entries are reporte
 
 ## Device classification and observation status
 
-The inventory and device detail view provide a conservative device classification based only on observations already collected. Examples include network-infrastructure vendors identified from MAC manufacturer data, operating-system fingerprints, printer-related service ports, and Windows/SMB-related ports. Heuristic labels such as **Printer candidate** and **Windows / SMB candidate** are explicitly candidates, not verified device identities. Devices without sufficient evidence remain **Unclassified**.
+The inventory and device detail view provide a conservative device classification based only on observations already collected. Examples include network-infrastructure vendors identified from MAC manufacturer data, operating-system fingerprints, printer-related service ports, and Windows/SMB-related ports. Heuristic labels such as **Printer candidate**, **Windows / SMB host candidate**, and **Network infrastructure candidate** are explicitly candidates, not verified device identities. Each classification shows its evidence source (MAC vendor, Nmap OS class/fingerprint, or TCP port/service heuristic). Nmap-provided MAC vendor metadata is used when available; otherwise WITN falls back to its built-in OUI hints. Windows port-based OS hints are narrow, have no confidence percentage, and are never presented as an Nmap fingerprint. Devices without sufficient evidence remain **Unclassified**.
 
-Observation status distinguishes a TCP connection response from a local neighbor-cache observation or an IP-only observation. These labels describe what WITN observed; they are not health checks and do not imply that an endpoint is offline when no TCP port responds. Scan errors now appear in a consistent issue panel with a short next-step suggestion.
+Observation status distinguishes TCP, ICMP, and protocol-valid DNS/NTP UDP responses from a local neighbor-cache observation or an IP-only observation. These labels describe what WITN observed; they are not health checks and do not imply that an endpoint is offline when no TCP port responds. Scan errors now appear in a consistent issue panel with a short next-step suggestion.
 
 ## UI polish notes
 
