@@ -243,7 +243,7 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
         }
         return Some(("445/tcp: SMB service (response received; dialect not identified)".into(), None));
     }
-    if port == 5432 && matches!(bytes.first(), Some(b'S' | b'N')) {
+    if port == 5432 && matches!(bytes.first().copied(), Some(b'S' | b'N')) {
         let detail = if bytes[0] == b'S' { "TLS supported" } else { "TLS not supported" };
         return Some((format!("5432/tcp: PostgreSQL (SSL negotiation; {detail})"), None));
     }
@@ -414,7 +414,8 @@ fn smb2_negotiate_request() -> Vec<u8> {
         0, 0, 0, 0, // Flags
         0, 0, 0, 0, // Next command
         0, 0, 0, 0, 0, 0, 0, 0, // Message ID
-        0, 0, 0, 0, // Reserved / tree ID
+        0, 0, 0, 0, // Process ID
+        0, 0, 0, 0, // Tree ID
         0, 0, 0, 0, 0, 0, 0, 0, // Session ID
     ]);
     packet.extend_from_slice(&[0u8; 16]); // Signature
