@@ -329,7 +329,8 @@ footer a { color: var(--accent); text-decoration: none; }
         <p class="sub">
           WITN takes a look at your network - the laptops, printers, servers, cameras,
           and Wi-Fi gear around you - and tells you what is there, in plain language.
-          No networking degree needed.
+          The desktop application is written in Rust, with its network discovery and
+          fingerprinting components written in Blood.
         </p>
         <div>
           <a class="cta" href="https://github.com/susreboot/where-in-the-network-witn">View on GitHub</a>
@@ -595,8 +596,10 @@ cd where-in-the-network-witn</code></pre>
         causes are an old Rust install, PowerShell not being restarted after installing
         Rust, or running the command from the wrong folder.
       </div>
+      <p class="lede">WITN's desktop application is written in Rust. The network discovery and fingerprinting components are written in Blood.</p>
       <div class="chips build-chips">
         <span class="chip">Rust</span>
+        <span class="chip">Blood (network discovery &amp; fingerprinting)</span>
         <span class="chip">egui / eframe</span>
         <span class="chip">snmp2 (SNMPv3)</span>
         <span class="chip">Tokio</span>
