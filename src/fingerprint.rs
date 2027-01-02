@@ -140,7 +140,7 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
             if let Some(candidate) = candidate_os {
                 if os_guess
                     .as_ref()
-                    .map_or(true, |current| candidate.1 > current.1)
+                    .is_none_or(|current| candidate.1 > current.1)
                 {
                     os_guess = Some(candidate);
                 }
@@ -240,7 +240,7 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
     if port == 445 {
         if let Some(dialect) = smb2_dialect(&bytes) {
             return Some((
-                format!("445/tcp: Microsoft SMB2/SMB3 (dialect {dialect})"),
+                format!("445/tcp: SMB2/SMB3 (dialect {dialect})"),
                 None,
             ));
         }
