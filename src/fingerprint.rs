@@ -225,13 +225,13 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
     let lower = trimmed.to_ascii_lowercase();
 
     if port == 3389 && bytes.len() >= 7 && bytes[0] == 0x03 && bytes[5] == 0xd0 {
-        return Some(("3389/tcp: Microsoft Remote Desktop (RDP; X.224 response)".into(), Some(("Microsoft Windows (RDP service response)".into(), 82))));
+        return Some(("3389/tcp: Remote Desktop Protocol (RDP; X.224 response)".into(), None));
     }
     if port == 445 {
         if let Some(dialect) = smb2_dialect(&bytes) {
             return Some((
                 format!("445/tcp: Microsoft SMB2/SMB3 (dialect {dialect})"),
-                Some(("Microsoft Windows-compatible SMB server".into(), 76)),
+                None,
             ));
         }
         return Some(("445/tcp: SMB service (response received; dialect not identified)".into(), None));
