@@ -1073,7 +1073,8 @@ impl WitnApp {
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
             }
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.fingerprint_notice = Some("Native fingerprinting worker stopped unexpectedly.".into());
+                self.fingerprint_notice =
+                    Some("Native fingerprinting worker stopped unexpectedly.".into());
                 self.fingerprint_busy = false;
             }
         }
