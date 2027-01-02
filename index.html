@@ -53,14 +53,21 @@ nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
   padding: 14px 0;
 }
 .logo { font-weight: 700; font-size: 1.25rem; letter-spacing: 0.04em; }
 .logo span { color: var(--accent); text-shadow: 0 0 12px rgba(0, 255, 204, 0.8); }
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 16px;
+}
 nav a {
   color: var(--muted);
   text-decoration: none;
-  margin-left: 20px;
   font-size: 0.875rem;
   font-weight: 500;
   letter-spacing: 0.02em;
@@ -126,7 +133,7 @@ h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 
 .hero-visual { display: flex; justify-content: center; }
 .hero-visual svg { width: 100%; max-width: 420px; height: auto; }
 .hero-visual .node { animation: pulse 3.2s ease-in-out infinite; }
-section { padding: clamp(4rem, 8vw, 8rem) 0; }
+section { padding: clamp(4rem, 8vw, 8rem) 0; scroll-margin-top: 88px; }
 section h2 { font-size: 1.5rem; letter-spacing: -0.01em; margin-bottom: 8px; }
 section h2::before {
   content: "";
@@ -142,7 +149,7 @@ section h2::before {
 section .lede { color: var(--muted); margin-bottom: 28px; max-width: 72ch; }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
   gap: 16px;
 }
 .card {
@@ -152,7 +159,6 @@ section .lede { color: var(--muted); margin-bottom: 28px; max-width: 72ch; }
   padding: 20px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   transition: transform 200ms, box-shadow 200ms, border-color 200ms;
-  animation: rise 540ms ease-out backwards;
 }
 .card:hover {
   transform: scale(1.03);
@@ -161,6 +167,27 @@ section .lede { color: var(--muted); margin-bottom: 28px; max-width: 72ch; }
 }
 .card h3 { color: var(--accent); font-size: 1.05rem; margin-bottom: 8px; }
 .card p { color: var(--muted); font-size: 0.95rem; }
+.shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.shot {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shot figcaption {
+  color: var(--muted);
+  font-size: 0.9rem;
+  padding: 12px 16px 16px;
+}
 .panel {
   background: var(--bg-alt);
   border: 1px solid var(--border);
@@ -208,8 +235,8 @@ footer {
 }
 footer a { color: var(--accent); text-decoration: none; }
 @keyframes rise {
-  from { opacity: 0; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(16px); }
+  to { transform: translateY(0); }
 }
 @keyframes pulse {
   0%, 100% { opacity: 0.55; }
@@ -220,19 +247,16 @@ footer a { color: var(--accent); text-decoration: none; }
 .hero-text > *:nth-child(3) { animation-delay: 240ms; }
 .hero-text > *:nth-child(4) { animation-delay: 360ms; }
 .hero-text > *:nth-child(5) { animation-delay: 480ms; }
-.grid .card:nth-child(2) { animation-delay: 120ms; }
-.grid .card:nth-child(3) { animation-delay: 240ms; }
-.grid .card:nth-child(4) { animation-delay: 360ms; }
-.grid .card:nth-child(5) { animation-delay: 480ms; }
-.grid .card:nth-child(n+6) { animation-delay: 600ms; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
 @media (max-width: 768px) {
   .hero { grid-template-columns: 1fr; text-align: center; }
   .hero-visual { display: none; }
-  .grid { grid-template-columns: 1fr; }
-  nav a { margin-left: 12px; }
+  .shots { grid-template-columns: 1fr; }
+  .nav-links { justify-content: flex-start; }
+  .hero .cta { margin-left: 4px; margin-right: 4px; }
+  section { scroll-margin-top: 140px; }
 }
 </style>
 </head>
@@ -241,10 +265,12 @@ footer a { color: var(--accent); text-decoration: none; }
   <div class="wrap">
     <nav>
       <div class="logo">WITN<span>.</span></div>
-      <div>
+      <div class="nav-links">
         <a href="#features">Features</a>
+        <a href="#screens">Screens</a>
         <a href="#discovery">How it works</a>
         <a href="#infrastructure">Going deeper</a>
+        <a href="#integrations">Integrations</a>
         <a href="#roadmap">Coming next</a>
         <a href="https://github.com/susreboot/where-in-the-network-witn">GitHub</a>
       </div>
@@ -256,7 +282,7 @@ footer a { color: var(--accent); text-decoration: none; }
   <div class="wrap">
     <section class="hero">
       <div class="hero-text">
-        <div class="badge">v0.1.0 preview - early development</div>
+        <div class="badge">v0.5.0 preview - early development</div>
         <h1>WITN - <em>Where in the Network</em></h1>
         <div class="tagline">Know what's connected.</div>
         <p class="sub">
@@ -304,47 +330,61 @@ footer a { color: var(--accent); text-decoration: none; }
       <p class="lede">Everything WITN learns about a device goes into one shared list,
       so the map, the details, and the history all agree with each other.</p>
       <div class="grid">
-<article class="card">
-<h3>Find devices on your network</h3>
-<p>Tell WITN which range of addresses to look at, and it politely asks each one, "Are you there?" Anything that answers gets added to your list.</p>
-</article>
-<article class="card">
-<h3>Catch the quiet ones too</h3>
-<p>Some devices ignore direct questions but still leave a trace in your computer's list of recent neighbors. WITN checks that list as well, so those devices still show up.</p>
-</article>
-<article class="card">
-<h3>Recognize the names</h3>
-<p>WITN looks up the name each device announces - like "front-desk-printer" - and always tells you where the name came from. If no name exists, it simply says so instead of guessing.</p>
-</article>
-<article class="card">
-<h3>Who made it?</h3>
-<p>Every network device carries a unique hardware address. WITN matches it against a small built-in list and can tell you, for example, "that one is a Dell."</p>
-</article>
-<article class="card">
-<h3>Add detail with Nmap (optional)</h3>
-<p>If you have the free tool Nmap installed, WITN can import its extra findings - which digital doors (ports) are open, what services are behind them, and even a guess at the operating system.</p>
-</article>
-<article class="card">
-<h3>Ask your network gear directly</h3>
-<p>Office switches and Wi-Fi access points can answer a standard set of questions (called SNMP). With your permission and a read-only login, WITN asks them for names, connections, and what plugs into what.</p>
-</article>
-<article class="card">
-<h3>See your whole network on a map</h3>
-<p>WITN draws everything it finds as a map: your devices, the router that connects them, and which doors are open. You get the big picture in seconds.</p>
-</article>
-<article class="card">
-<h3>Remember past scans</h3>
-<p>Every scan is saved on your computer. Compare any two scans and instantly see what is new, what has gone away, and what changed.</p>
-</article>
-<article class="card">
-<h3>Connect to your cloud network tools</h3>
-<p>If you manage Wi-Fi and switches through a cloud service, WITN can pull the device lists from it too - read-only, and only with credentials you choose to store.</p>
-</article>
-<article class="card">
-<h3>Light or dark</h3>
-<p>Pick whichever is easier on the eyes. The app is built for everyday use, with clean icons throughout.</p>
-</article>
+        <article class="card">
+          <h3>Find devices on your network</h3>
+          <p>Tell WITN which range of addresses to look at, and it politely asks each one, "Are you there?" Anything that answers gets added to your list.</p>
+        </article>
+        <article class="card">
+          <h3>Catch the quiet ones too</h3>
+          <p>Some devices ignore direct questions but still leave a trace in your computer's list of recent neighbors. WITN checks that list as well, so those devices still show up.</p>
+        </article>
+        <article class="card">
+          <h3>Recognize the names</h3>
+          <p>WITN looks up the name each device announces - like "front-desk-printer" - and always tells you where the name came from. If no name exists, it simply says so instead of guessing.</p>
+        </article>
+        <article class="card">
+          <h3>Who made it?</h3>
+          <p>Every network device carries a unique hardware address. WITN matches it against a built-in manufacturer list and can tell you, for example, "that one is a Dell."</p>
+        </article>
+        <article class="card">
+          <h3>Add detail with Nmap (optional)</h3>
+          <p>If you have the free tool Nmap installed, WITN can import its extra findings - which digital doors (ports) are open, what services are behind them, and even a guess at the operating system.</p>
+        </article>
+        <article class="card">
+          <h3>Ask your network gear directly</h3>
+          <p>Office switches and Wi-Fi access points can answer a standard set of questions (called SNMP). With your permission and a read-only login, WITN asks one device for its name, interfaces, VLANs, and LLDP neighbors.</p>
+        </article>
+        <article class="card">
+          <h3>See a scan-range map</h3>
+          <p>WITN groups what it finds by the address range you scanned, highlights the default gateway from this computer's routing table, and shows green badges on the doors that answered.</p>
+        </article>
+        <article class="card">
+          <h3>Remember past scans</h3>
+          <p>Every scan is saved on your computer. Compare any two scans and instantly see what is new, what has gone away, and what changed.</p>
+        </article>
+        <article class="card">
+          <h3>Store cloud credentials</h3>
+          <p>If you manage Wi-Fi and switches through Meraki, Mist, or Aruba Central, WITN can save those credentials in Windows Credential Manager. Pulling the live device lists is still planned.</p>
+        </article>
+        <article class="card">
+          <h3>Dark, Light, or Neon Cyber</h3>
+          <p>Pick whichever is easier on the eyes. The app is built for everyday Windows use, with clean icons throughout.</p>
+        </article>
+      </div>
+    </section>
 
+    <section id="screens">
+      <h2>See the app</h2>
+      <p class="lede">These screenshots are from WITN v0.5.0 after a local scan of 127.0.0.1.</p>
+      <div class="shots">
+        <figure class="shot">
+          <img src="img/overview.png" alt="WITN Overview workspace after a completed local scan, showing device counts and the scan form.">
+          <figcaption>Overview shows scan progress, discovered-device counts, and the scan form.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="img/map.png" alt="WITN scan-range inventory map grouping a discovered host and showing the default gateway.">
+          <figcaption>The scan-range map groups discovered devices by the range you scanned and highlights the default gateway.</figcaption>
+        </figure>
       </div>
     </section>
 
@@ -383,31 +423,33 @@ footer a { color: var(--accent); text-decoration: none; }
         <article class="card">
           <h3>Switch and Wi-Fi questions</h3>
           <p>Network switches and access points can answer a standard set of questions
-          (SNMP) over a secure, read-only login you provide: names, how many connections
-          they have, and which cable goes where.</p>
+          (SNMP) over a secure, read-only login you provide: system name, interfaces,
+          VLAN observations, and LLDP neighbors reported by that one device.</p>
         </article>
         <article class="card">
-          <h3>Your network on a map</h3>
-          <p>Results are drawn as a map: devices grouped by the range you scanned, your
-          router highlighted, and green badges on the doors that answered.</p>
+          <h3>Your scan-range map</h3>
+          <p>Results are drawn as a map: devices grouped by the range you scanned, the
+          default gateway highlighted when it appears in the results, and green badges on
+          the doors that answered. The grouping is not a verified cable diagram.</p>
         </article>
         <article class="card">
-          <h3>History and comparisons</h3>
+          <h3>History, comparisons, and reports</h3>
           <p>The last 500 scans are saved on your computer. Pick any two and WITN shows you
-          what is new, what is gone, and what changed - names, makers, ports, and more.</p>
+          what is new, what is gone, and what changed. You can also export CSV, HTML, and
+          PDF reports.</p>
         </article>
       </div>
     </section>
 
     <section id="integrations">
-      <h2>Connect to your cloud network tools</h2>
-      <p class="lede">If you manage your network through a cloud service, WITN can connect
-      and pull the device lists from it - read-only, and only with credentials you save in
-      Windows' own password store. Right now it supports three, with more planned:</p>
+      <h2>Cloud network tools</h2>
+      <p class="lede">WITN can save Meraki, Mist, and Aruba Central credentials in
+      Windows Credential Manager. Those saved secrets do not yet pull live inventory.
+      Read-only cloud connections are the next integration step, with more vendors planned:</p>
       <div class="chips">
-        <span class="chip">Cisco Meraki</span>
-        <span class="chip">Juniper Mist</span>
-        <span class="chip">HPE Aruba Central</span>
+        <span class="chip">Cisco Meraki (credentials only)</span>
+        <span class="chip">Juniper Mist (credentials only)</span>
+        <span class="chip">HPE Aruba Central (credentials only)</span>
         <span class="chip">Cisco Catalyst Center (planned)</span>
         <span class="chip">Fortinet FortiManager (planned)</span>
         <span class="chip">Palo Alto Panorama (planned)</span>
@@ -421,12 +463,11 @@ footer a { color: var(--accent); text-decoration: none; }
       <h2>What is coming next</h2>
       <div class="panel">
         <ol class="roadmap">
-          <li>Finish the everyday features: saved scans, side-by-side comparisons, a searchable device list, and export to a spreadsheet.</li>
-          <li>Polish the app itself: your settings saved automatically, better help pages, and smoother day-to-day use.</li>
-          <li>Ask more kinds of questions so even more device types show up, and have WITN label what each one is.</li>
-          <li>Draw a richer picture of switches and Wi-Fi: which port goes where, and which internal networks are in use.</li>
-          <li>Add read-only connections to the Meraki, Mist, and Aruba cloud services, then more vendors.</li>
-          <li>Set up scheduled scans and reports, plus a proper Windows installer with automatic updates.</li>
+          <li>Improve SNMPv3 inventory, interface-to-IP mapping, and VLAN/port relationships.</li>
+          <li>Add reciprocal LLDP validation and CDP where supported, then draw a richer switch and Wi-Fi picture.</li>
+          <li>Add read-only Meraki, Mist, and Aruba inventory retrieval, then more vendors.</li>
+          <li>Build a richer operational NOC with device health, verified topology, and availability.</li>
+          <li>Add scheduled scans, change alerts, Excel export, and a Windows installer with a signed release workflow.</li>
         </ol>
       </div>
     </section>
@@ -434,8 +475,8 @@ footer a { color: var(--accent); text-decoration: none; }
     <section id="build">
       <h2>Try it yourself</h2>
       <div class="panel">
-        <h3>From source</h3>
-        <p>WITN is built in Rust and run from the command line for now. Install Rust
+        <h3>From source on Windows</h3>
+        <p>WITN is a Windows-first Rust desktop app. Install Rust 1.90 or newer
         (free, from rustup.rs), then run <code>cargo run --release</code> in the project
         folder. One ground rule: only scan networks you own or have permission to check.
         WITN only asks polite questions - it never tries to log in, break in, or poke at
@@ -457,7 +498,6 @@ footer a { color: var(--accent); text-decoration: none; }
   <div class="wrap">
     <p>WITN - Where in the Network. MIT licensed.
     <a href="https://github.com/susreboot/where-in-the-network-witn">Source on GitHub</a>.</p>
-    <p>This page is served by a small Blood program.</p>
   </div>
 </footer>
 </body>
