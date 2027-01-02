@@ -2148,6 +2148,7 @@ mod polish_tests {
             open_ports: Vec::new(),
             response_ms: None,
             icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
             os_fingerprint: None,
             os_fingerprint_source: None,
             os_accuracy: None,
