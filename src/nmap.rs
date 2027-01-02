@@ -101,7 +101,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
             .or_else(|| os_class_node.as_ref().and_then(|node| node.attribute("accuracy")) )
             .and_then(|value| value.parse::<u8>().ok());
         let os_fingerprint_source = if os_match.is_some() { Some("Nmap OS detection".into()) }
-            else if os_class_node.is_some() { Some("Nmap OS class".into()) } else { None };
+            else if os_fingerprint.is_some() { Some("Nmap OS class".into()) } else { None };
         let os_class = os_class_node.as_ref().and_then(|node| node.attribute("type"));
         let mut device = Device {
             ip, hostname: hostname.clone(),
@@ -111,7 +111,6 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
             os_fingerprint_source,
             os_accuracy, device_type: None, device_type_source: None, services
         };
-        scanner::enrich_device_identity(&mut device);
         if let Some(kind) = os_class {
             let normalized = match kind.to_ascii_lowercase().as_str() {
                 "router" | "switch" | "firewall" | "wap" | "bridge" => Some("Network appliance"),
@@ -124,6 +123,7 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
                 device.device_type_source = Some("Nmap OS class".into());
             }
         }
+        scanner::enrich_device_identity(&mut device);
         devices.push(device);
     }
     Ok(devices)
