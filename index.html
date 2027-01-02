@@ -197,6 +197,7 @@ section .lede { color: var(--muted); margin-bottom: 28px; max-width: 72ch; }
 }
 .panel h3 { color: var(--accent-2); margin-bottom: 10px; }
 .panel p { color: var(--muted); }
+.panel a, .steps a, .lede a, .honesty a { color: var(--accent); }
 .honesty {
   border-left: 3px solid var(--accent);
   padding: 12px 18px;
@@ -208,7 +209,28 @@ section .lede { color: var(--muted); margin-bottom: 28px; max-width: 72ch; }
 }
 ol.roadmap { margin: 8px 0 0 22px; color: var(--muted); }
 ol.roadmap li { margin-bottom: 8px; }
+ol.steps { margin: 8px 0 0 22px; color: var(--muted); }
+ol.steps li { margin-bottom: 16px; }
+ol.steps strong { color: var(--text); }
+ol.steps p { margin-top: 6px; }
+pre {
+  background: #08101c;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  margin-top: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+}
 .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.build-chips { margin-top: 18px; }
 .chip {
   border: 1px solid var(--border);
   background: var(--card);
@@ -272,6 +294,7 @@ footer a { color: var(--accent); text-decoration: none; }
         <a href="#infrastructure">Going deeper</a>
         <a href="#integrations">Integrations</a>
         <a href="#roadmap">Coming next</a>
+        <a href="#build">Try it yourself</a>
         <a href="https://github.com/susreboot/where-in-the-network-witn">GitHub</a>
       </div>
     </nav>
@@ -474,15 +497,65 @@ footer a { color: var(--accent); text-decoration: none; }
 
     <section id="build">
       <h2>Try it yourself</h2>
+      <p class="lede">WITN is a Windows desktop app. There is no installer yet, so you
+      build and start it from PowerShell. Follow these steps in order.</p>
       <div class="panel">
-        <h3>From source on Windows</h3>
-        <p>WITN is a Windows-first Rust desktop app. Install Rust 1.90 or newer
-        (free, from rustup.rs), then run <code>cargo run --release</code> in the project
-        folder. One ground rule: only scan networks you own or have permission to check.
-        WITN only asks polite questions - it never tries to log in, break in, or poke at
-        anything.</p>
+        <h3>Before you start</h3>
+        <p>You need a Windows PC, an internet connection for the first download, and
+        permission to scan the network you will check. WITN only asks polite questions.
+        It never tries to log in, break in, or change a device.</p>
       </div>
-      <div class="chips">
+      <div class="panel">
+        <h3>Run WITN on Windows</h3>
+        <ol class="steps">
+          <li>
+            <strong>Install Rust 1.90 or newer.</strong>
+            <p>Open <a href="https://rustup.rs">https://rustup.rs</a>, download
+            <code>rustup-init.exe</code>, and run it. Accept the default install.
+            If the installer asks about Visual Studio C++ build tools, install those too.
+            When it finishes, close PowerShell and open a new PowerShell window.</p>
+          </li>
+          <li>
+            <strong>Confirm Rust is ready.</strong>
+            <p>In the new PowerShell window, run:</p>
+            <pre><code>rustc --version
+cargo --version</code></pre>
+            <p>You should see a version number. If PowerShell says the command is not
+            recognized, restart the computer and try again.</p>
+          </li>
+          <li>
+            <strong>Download the WITN source.</strong>
+            <p>If Git is installed, run:</p>
+            <pre><code>git clone https://github.com/susreboot/where-in-the-network-witn.git
+cd where-in-the-network-witn</code></pre>
+            <p>If Git is not installed, open the
+            <a href="https://github.com/susreboot/where-in-the-network-witn">GitHub repository</a>,
+            click <strong>Code</strong>, then <strong>Download ZIP</strong>. Extract the ZIP,
+            then in PowerShell change into the extracted folder. The folder you want is the
+            one that contains <code>Cargo.toml</code>.</p>
+          </li>
+          <li>
+            <strong>Start the app.</strong>
+            <p>Stay in the folder that contains <code>Cargo.toml</code> and run:</p>
+            <pre><code>cargo run --release</code></pre>
+            <p>The first build can take several minutes while Rust downloads libraries.
+            Leave the window open. When the build finishes, the WITN window opens.</p>
+          </li>
+          <li>
+            <strong>Run your first scan.</strong>
+            <p>In WITN, type one address or range you are allowed to scan, for example
+            <code>192.168.1.0/24</code> or <code>127.0.0.1</code>. Click
+            <strong>Start scan</strong>. Results appear in Overview, including the
+            scan-range map. Only scan networks you own or have permission to check.</p>
+          </li>
+        </ol>
+      </div>
+      <div class="honesty">
+        If <code>cargo run --release</code> fails, copy the full error text. The usual
+        causes are an old Rust install, PowerShell not being restarted after installing
+        Rust, or running the command from the wrong folder.
+      </div>
+      <div class="chips build-chips">
         <span class="chip">Rust</span>
         <span class="chip">egui / eframe</span>
         <span class="chip">snmp2 (SNMPv3)</span>
