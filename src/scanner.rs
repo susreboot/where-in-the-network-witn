@@ -155,7 +155,7 @@ async fn scan_tcp_ports(ip: Ipv4Addr, ports: &[u16], connect_timeout: Duration) 
 }
 /// Read the operating system's neighbor/ARP cache after probes have populated it.
 /// MAC discovery is only expected for devices on the same local Layer-2 segment.
-fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
+pub(crate) fn read_arp_cache() -> std::collections::HashMap<Ipv4Addr, String> {
     let output = std::process::Command::new("arp").arg("-a").output();
 
     let Ok(output) = output else {
@@ -212,7 +212,7 @@ fn parse_netbios_name(output: &str) -> Option<String> {
 /// Reverse DNS is preferred. On Windows, use a bounded NetBIOS name-table
 /// query only when no PTR record exists. This is best-effort and may be
 /// unavailable when NetBIOS over TCP/IP is disabled or filtered.
-async fn resolve_hostname(
+pub(crate) async fn resolve_hostname(
     ip: Ipv4Addr,
     netbios_slots: std::sync::Arc<tokio::sync::Semaphore>,
 ) -> (Option<String>, Option<String>) {
