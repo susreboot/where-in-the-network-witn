@@ -682,6 +682,18 @@ mod tests {
     }
 
     #[test]
+    fn noc_exports_include_device_classification_evidence() {
+        let mut item = device([192, 168, 1, 1], vec![22, 443]);
+        item.device_type = Some("Network infrastructure candidate".into());
+        item.device_type_source = Some("MAC vendor".into());
+        let html = export_noc_html(&[item.clone()], "192.168.1.0/24", None, 254, 254, "Completed");
+        assert!(html.contains("Network infrastructure candidate"));
+        assert!(html.contains("MAC vendor"));
+        let pdf = String::from_utf8_lossy(&export_noc_pdf(&[item], "192.168.1.0/24", None, 254, 254, "Completed"));
+        assert!(pdf.contains("Network infrastructure"));
+    }
+
+    #[test]
     fn noc_pdf_places_map_on_its_own_page() {
         let devices = vec![device([192, 168, 1, 10], vec![443])];
         let pdf = String::from_utf8_lossy(&export_noc_pdf(
