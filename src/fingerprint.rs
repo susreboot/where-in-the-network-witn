@@ -41,13 +41,6 @@ const COMMON_PORTS: &[u16] = &[
     9090, 9091, 9200, 9300, 9418, 9443, 10000, 11211, 27017,
 ];
 
-#[derive(Default)]
-struct HostFingerprint {
-    open_ports: Vec<u16>,
-    services: Vec<String>,
-    os: Option<(String, u8)>,
-}
-
 pub fn start_scan(
     networks: Vec<Ipv4Net>,
     sender: Sender<Result<Vec<Device>, String>>,
@@ -145,7 +138,7 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
                 services.push(service);
             }
             if let Some(candidate) = candidate_os {
-                if os_guess.as_ref().is_none_or(|current| candidate.1 > current.1) {
+                if os_guess.as_ref().map_or(true, |current| candidate.1 > current.1) {
                     os_guess = Some(candidate);
                 }
             }
@@ -166,7 +159,7 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
         udp_responsive_ports: Vec::new(),
         os_fingerprint: os_guess.as_ref().map(|guess| guess.0.clone()),
         os_fingerprint_source: os_guess.as_ref().map(|_| "Native application/service fingerprint".into()),
-        os_accuracy: os_guess.map(|guess| guess.1),
+        os_accuracy: None,
         device_type: None,
         device_type_source: None,
         services,
@@ -283,7 +276,7 @@ async fn probe_service(ip: Ipv4Addr, port: u16) -> Option<(String, Option<(Strin
             };
             return Some((service, os));
         }
-        if lower.starts_with("http/") || lower.contains("<html") {
+        if lower.contains("<html") || lower.starts_with("<!doctype html") {
             return Some((format!("{port}/tcp: HTTP response"), None));
         }
     }
@@ -506,5 +499,21 @@ mod tests {
     fn service_details_are_sanitized_and_bounded() {
         assert_eq!(clean_detail("OpenSSH\r\nbanner\u{1b}"), "OpenSSHbanner");
         assert_eq!(clean_detail(&"x".repeat(240)).len(), 180);
+    }
+
+    #[test]
+    fn smb2_request_has_a_consistent_netbios_length() {
+        let packet = super::smb2_negotiate_request();
+        assert_eq!(&packet[..4], &[0, 0, 0, 106]);
+        assert_eq!(packet.len(), 110);
+        assert_eq!(&packet[4..8], &[0xfe, b'S', b'M', b'B']);
+    }
+
+    #[test]
+    fn curated_common_port_set_contains_one_hundred_unique_ports() {
+        assert_eq!(super::COMMON_PORTS.len(), 100);
+        let unique: std::collections::BTreeSet<u16> =
+            super::COMMON_PORTS.iter().copied().collect();
+        assert_eq!(unique.len(), 100);
     }
 }
