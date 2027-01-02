@@ -109,11 +109,36 @@ The displayed version is read from the Cargo package version, so it stays aligne
 
 ## Build
 
-Install Rust 1.90 or newer (required by the SNMPv3 library), then run:
+WITN is a Windows desktop app. There is no installer yet, so build and start it from PowerShell.
+
+1. Install Rust 1.90 or newer from [https://rustup.rs](https://rustup.rs). Download `rustup-init.exe`, run it, and accept the default install. If the installer asks for Visual Studio C++ build tools, install those too. Close PowerShell and open a new window when the install finishes.
+2. Confirm Rust is ready:
+
+```powershell
+rustc --version
+cargo --version
+```
+
+3. Download the source. With Git:
+
+```powershell
+git clone https://github.com/susreboot/where-in-the-network-witn.git
+cd where-in-the-network-witn
+```
+
+Without Git, download the repository ZIP from GitHub, extract it, and `cd` into the folder that contains `Cargo.toml`.
+
+4. Start the app from that folder:
 
 ```powershell
 cargo run --release
 ```
+
+The first build can take several minutes. Leave PowerShell open. When the build finishes, the WITN window opens.
+
+5. In WITN, enter one address or range you are allowed to scan, such as `192.168.1.0/24` or `127.0.0.1`, then click **Start scan**.
+
+If `cargo` is not recognized, restart PowerShell or the computer and try again. If the build fails, confirm you are in the folder that contains `Cargo.toml` and that `rustc --version` reports 1.90 or newer.
 
 ## Scope and responsible use
 
