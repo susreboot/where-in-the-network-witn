@@ -301,6 +301,7 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     }
 
     if device.os_fingerprint.is_none()
+        && device.device_type_source.as_deref() != Some("Nmap OS class")
         && (device.open_ports.contains(&3389)
             || (device.open_ports.contains(&445)
                 && (device.open_ports.contains(&135) || device.open_ports.contains(&139))))
