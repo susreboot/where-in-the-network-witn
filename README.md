@@ -6,7 +6,7 @@ WITN is a Windows-first network discovery utility designed to make local network
 
 ## Current status
 
-Early development — v0.4.0 preview.
+Early development — v0.5.0 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -51,7 +51,7 @@ The provider interface is intentionally small in this first refactoring. WITN cu
 
 Hostname resolution prefers reverse DNS PTR records, bounded to two seconds per lookup. On Windows, devices without a usable PTR record receive a best-effort NetBIOS lookup using nbtstat, with a 1.8-second per-host timeout and no more than 16 concurrent NetBIOS lookups. Returned names are normalized (including removal of trailing DNS root dots and rejection of placeholder/IP-literal values). NetBIOS names may be unavailable when NetBIOS over TCP/IP is disabled, filtered, or unsupported; this fallback does not bypass network controls. A missing name remains explicitly unresolved rather than being guessed from the MAC address.
 
-The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. Optional Nmap results add OS fingerprints and OS-class hints when Nmap can identify them. Without Nmap, WITN applies only narrow port-based OS hints (for example, an RDP response or a combined SMB/RPC port pattern); these are labeled as heuristics and do not carry a confidence percentage. Device-type labels similarly expose their evidence source, such as an OUI vendor match, Nmap OS class, or TCP port/service pattern. A vendor match is a manufacturer hint, not proof of the device's function. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against an expanded but still incomplete built-in OUI prefix list; an unknown manufacturer does not mean the MAC address is invalid.
+The current scanner identifies devices that accept connections on the checked TCP ports across any supplied, reachable IPv4 ranges. Optional Nmap results add OS fingerprints and OS-class hints when Nmap can identify them. Without Nmap, WITN applies only narrow port-based OS hints (for example, an RDP response or a combined SMB/RPC port pattern); these are labeled as heuristics and do not carry a confidence percentage. Device-type labels similarly expose their evidence source, such as an OUI vendor match, Nmap OS class, or TCP port/service pattern. A vendor match is a manufacturer hint, not proof of the device's function. The scan-derived topology map visualizes discovered endpoints grouped by their scanned range; these groupings are organizational relationships, not verified physical or Layer-2 links. The map reads the active IPv4 default route from the Windows routing table to display the default gateway; if that route cannot be read, the gateway is marked unavailable rather than guessed. When a discovered device matches that gateway address, WITN labels it **Router** with source **IPv4 routing table**, regardless of manufacturer. Hostnames that clearly indicate a router, gateway, or firewall are labeled **Router candidate**. Green port badges show only TCP ports that accepted the scanner connection checks. Routed scanning depends on the workstation's routing table and intervening network ACLs/firewalls; WITN does not bypass network segmentation. A device that does not respond is **not necessarily offline**. Firewalls, host configuration, VLAN boundaries, and network policy can prevent these checks from succeeding. MAC addresses are read from the operating system's ARP/neighbor cache and are generally available only for devices on the same local Layer-2 segment. Manufacturer names are best-effort matches against an expanded but still incomplete built-in OUI prefix list; an unknown manufacturer does not mean the MAC address is invalid.
 
 WITN does not claim that a quiet scan proves an address is unused.
 
@@ -149,6 +149,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Make the workspace sidebar user-resizable and use consistent compact central workspace padding.
 - [x] Clarify topology evidence with a scan-range grouping label, observation legend, and distinct device evidence markers.
 - [x] Add individual and bulk history deletion, configurable 30/90/180-day or unlimited retention, and local database size reporting.
+- [x] Make Overview, NOC, Scan History, Help / About, Settings, and the scan-range inventory map reflow for smaller windows.
 
 ### Stage 3 — Expand native discovery
 - [x] Add named TCP port profiles for common endpoints, Windows / SMB, network infrastructure, and web services, while retaining custom TCP port selection.
@@ -177,7 +178,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 
 ## Topology evidence and interpretation
 
-The scan-derived inventory map is a **scan-range view**, not a physical network diagram. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, an ICMP echo reply, a DNS/NTP UDP protocol response, a MAC address found in the local neighbor cache, and an IP address observed without those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
+The scan-derived inventory map is a **scan-range view**, not a physical network diagram. The map, group frames, and device cards resize with the workspace. On a narrow window the cards stack into fewer columns, and long card text is shortened so it stays inside the card. Devices are grouped by the CIDR ranges supplied for the scan; that grouping is inferred from the target list and does not establish Layer-2 adjacency, a switch connection, or a physical link. Device cards use an evidence marker to distinguish a TCP port response, an ICMP echo reply, a DNS/NTP UDP protocol response, a MAC address found in the local neighbor cache, and an IP address observed without those signals. The default gateway is read separately from the workstation's active IPv4 routing table.
 
 The SNMP view's LLDP neighborhood is different: its neighbor entries are reported by the queried device through LLDP-MIB. A displayed line means that device reported the neighbor; it does not establish that the neighbor reported the reverse relationship. Reciprocal LLDP validation and broader multi-device topology remain planned work. Missing LLDP entries do not prove that no physical connection exists.
 
@@ -198,6 +199,18 @@ Workspace headers now use a consistent 24 px title and 12 px subtitle treatment.
 The workspace navigation presents one entry per destination. Settings is accessed from the sidebar rather than duplicated in the top bar. Inventory empty states distinguish an unpopulated inventory from filters that hide existing results, and the filtered-empty state provides a one-click reset.
 
 The sidebar can be resized between a compact and expanded width. Central workspace padding uses a compact, consistent margin to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
+
+## Version 0.5.0
+
+v0.5.0 focuses on layout, identification, and the scan-range inventory map.
+
+- The desktop window can shrink to 720×520. Overview, NOC, Scan History, Help / About, and Settings wrap, stack, or scroll so controls and text stay inside the window.
+- The scan-range inventory map sizes to the available pane. Device cards use fewer columns on narrow windows, and long hostnames, addresses, and port lists stay inside each card.
+- The LLDP neighborhood view stacks neighbor cards when the pane is narrow and scales the radial layout when it is wider.
+- Metric cards drop to one or two columns on smaller panes. Inventory filters stack, and wide tables keep readable columns with horizontal scrolling.
+- A discovered device that matches the workstation default gateway is labeled **Router**, with source **IPv4 routing table**. Hostnames that clearly indicate a router, gateway, or firewall are labeled **Router candidate**.
+- Manufacturer matching uses a broader built-in IEEE OUI table for common home and business network equipment.
+- Scan, history, SNMP, and CSV handling fixes from the previous review are included: TCP port validation before a scan starts, SNMPv3 credential handling, Nmap history snapshot updates, CSV formula-prefix protection, and compiler/CI cleanup.
 
 ## Interface themes
 

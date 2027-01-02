@@ -299,14 +299,13 @@ fn is_mac_address(value: &str) -> bool {
 pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
     let normalized = normalize_mac_address(mac)?;
     let prefix = normalized.get(..8)?.to_ascii_uppercase();
+    if let Some((_, vendor)) = crate::oui::OUI_VENDORS
+        .iter()
+        .find(|(candidate, _)| *candidate == prefix)
+    {
+        return Some((*vendor).to_string());
+    }
     let vendor = match prefix.as_str() {
-        "00:00:0C" | "00:1A:A0" | "00:1B:54" | "2C:54:91" | "00:1E:BD" | "00:25:45" => "Cisco",
-        "00:05:85" | "00:10:DB" | "00:12:1E" => "Juniper Networks",
-        "00:0B:86" | "24:DE:C6" | "6C:F3:7F" => "HPE Aruba",
-        "00:09:0F" | "70:4C:A5" => "Fortinet",
-        "04:18:D6" | "24:A4:3C" | "68:D7:9A" | "78:8A:20" | "FC:EC:DA" => "Ubiquiti",
-        "00:0C:42" | "2C:C8:1B" => "MikroTik",
-        "50:C7:BF" | "14:CC:20" | "60:32:B1" | "98:DA:C4" => "TP-Link",
         "00:1B:63" | "3C:22:FB" | "F0:18:98" | "A8:5C:2C" | "00:03:93" | "00:05:02"
         | "00:0A:27" | "00:0A:95" | "00:16:CB" | "00:26:BB" => "Apple",
         "00:1B:21" | "3C:97:0E" | "A4:4C:C8" | "00:02:B3" | "00:13:02" | "8C:EC:4B" => "Intel",
@@ -317,6 +316,7 @@ pub(crate) fn manufacturer_for_mac(mac: &str) -> Option<String> {
         "00:15:5D" => "Microsoft Hyper-V",
         "00:50:56" | "00:0C:29" => "VMware",
         "B8:27:EB" | "DC:A6:32" | "E4:5F:01" => "Raspberry Pi",
+        "00:0B:86" | "24:DE:C6" | "6C:F3:7F" => "HPE Aruba",
         _ => return None,
     };
     Some(vendor.to_string())
@@ -369,11 +369,31 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
         .as_deref()
         .unwrap_or("")
         .to_ascii_lowercase();
+    let hostname = device
+        .hostname
+        .as_deref()
+        .unwrap_or("")
+        .to_ascii_lowercase();
     let services = device.services.join(" ").to_ascii_lowercase();
     let ports = &device.open_ports;
 
-    let (kind, source) = if [
-        "cisco", "juniper", "aruba", "fortinet", "ubiquiti", "mikrotik",
+    let (kind, source) = if hostname_looks_like_router(&hostname) {
+        (Some("Router candidate"), Some("Hostname"))
+    } else if [
+        "cisco",
+        "juniper",
+        "aruba",
+        "fortinet",
+        "ubiquiti",
+        "mikrotik",
+        "netgear",
+        "zyxel",
+        "sonicwall",
+        "palo alto",
+        "watchguard",
+        "peplink",
+        "ruckus",
+        "extreme",
     ]
     .iter()
     .any(|name| vendor.contains(name))
@@ -419,6 +439,29 @@ pub(crate) fn enrich_device_identity(device: &mut Device) {
     if device.device_type_source.as_deref() != Some("Nmap OS class") {
         device.device_type = kind.map(str::to_string);
         device.device_type_source = source.map(str::to_string);
+    }
+}
+
+fn hostname_looks_like_router(hostname: &str) -> bool {
+    let labels: Vec<&str> = hostname
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .filter(|label| !label.is_empty())
+        .collect();
+    labels.iter().any(|label| {
+        matches!(
+            *label,
+            "router" | "gateway" | "firewall" | "edgerouter" | "pfsense" | "opnsense" | "firewalla"
+        ) || label.starts_with("router")
+            || label.starts_with("gateway")
+    })
+}
+
+/// The workstation default gateway is routing-table evidence for any brand of
+/// home or business router. Manufacturer is not required.
+pub(crate) fn classify_default_gateway(device: &mut Device, gateway: Ipv4Addr) {
+    if device.ip == gateway {
+        device.device_type = Some("Router".into());
+        device.device_type_source = Some("IPv4 routing table".into());
     }
 }
 
@@ -910,6 +953,73 @@ mod tests {
     }
 
     #[test]
+    fn labels_the_default_gateway_from_the_routing_table() {
+        let mut gateway = crate::discovery::Device {
+            ip: Ipv4Addr::new(10, 10, 1, 1),
+            hostname: None,
+            hostname_source: None,
+            mac_address: Some("24:5a:4c:11:22:33".into()),
+            manufacturer: None,
+            open_ports: vec![22, 443],
+            response_ms: None,
+            icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
+            os_fingerprint: None,
+            os_fingerprint_source: None,
+            os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
+            services: Vec::new(),
+        };
+        super::enrich_device_identity(&mut gateway);
+        super::classify_default_gateway(&mut gateway, Ipv4Addr::new(10, 10, 1, 1));
+        assert_eq!(gateway.manufacturer.as_deref(), Some("Ubiquiti"));
+        assert_eq!(gateway.device_type.as_deref(), Some("Router"));
+        assert_eq!(
+            gateway.device_type_source.as_deref(),
+            Some("IPv4 routing table")
+        );
+
+        let mut generic = gateway.clone();
+        generic.mac_address = Some("00:11:22:33:44:55".into());
+        generic.manufacturer = None;
+        generic.device_type = None;
+        generic.device_type_source = None;
+        super::enrich_device_identity(&mut generic);
+        super::classify_default_gateway(&mut generic, Ipv4Addr::new(10, 10, 1, 1));
+        assert_eq!(generic.manufacturer, None);
+        assert_eq!(generic.device_type.as_deref(), Some("Router"));
+        assert_eq!(
+            generic.device_type_source.as_deref(),
+            Some("IPv4 routing table")
+        );
+    }
+
+    #[test]
+    fn labels_router_candidates_from_hostname_without_a_vendor_match() {
+        let mut device = crate::discovery::Device {
+            ip: Ipv4Addr::new(192, 168, 50, 1),
+            hostname: Some("office-gateway.local".into()),
+            hostname_source: Some("Reverse DNS (PTR)".into()),
+            mac_address: None,
+            manufacturer: None,
+            open_ports: vec![443],
+            response_ms: None,
+            icmp_response_ms: None,
+            udp_responsive_ports: Vec::new(),
+            os_fingerprint: None,
+            os_fingerprint_source: None,
+            os_accuracy: None,
+            device_type: None,
+            device_type_source: None,
+            services: Vec::new(),
+        };
+        super::enrich_device_identity(&mut device);
+        assert_eq!(device.device_type.as_deref(), Some("Router candidate"));
+        assert_eq!(device.device_type_source.as_deref(), Some("Hostname"));
+    }
+
+    #[test]
     fn normalizes_and_rejects_invalid_mac_addresses() {
         assert_eq!(
             super::normalize_mac_address("AA-BB-CC-DD-EE-FF").as_deref(),
@@ -933,6 +1043,10 @@ mod tests {
         assert_eq!(
             super::manufacturer_for_mac("00:0b:86:11:22:33").as_deref(),
             Some("HPE Aruba")
+        );
+        assert_eq!(
+            super::manufacturer_for_mac("24:5a:4c:11:22:33").as_deref(),
+            Some("Ubiquiti")
         );
         assert_eq!(
             super::manufacturer_for_mac("50:c7:bf:11:22:33").as_deref(),

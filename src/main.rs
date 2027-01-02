@@ -3,6 +3,7 @@ mod credential_store;
 mod discovery;
 mod history;
 mod nmap;
+mod oui;
 mod scanner;
 mod snmp_discovery;
 
@@ -11,7 +12,7 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_title("WITN — Where in the Network")
             .with_inner_size([1440.0, 900.0])
-            .with_min_inner_size([1040.0, 680.0])
+            .with_min_inner_size([720.0, 520.0])
             .with_icon(app::window_icon()),
         ..Default::default()
     };
