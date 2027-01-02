@@ -88,15 +88,27 @@ pub fn parse_xml(xml: &str) -> Result<Vec<Device>, String> {
         }
         open_ports.sort_unstable(); open_ports.dedup();
         let os_match = host.descendants().find(|node| node.has_tag_name("osmatch"));
-        let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string);
-        let os_accuracy = os_match.and_then(|node| node.attribute("accuracy")).and_then(|value| value.parse::<u8>().ok());
-        let os_class = host.descendants().find(|node| node.has_tag_name("osclass")).and_then(|node| node.attribute("type"));
+        let os_class_node = host.descendants().find(|node| node.has_tag_name("osclass"));
+        let os_fingerprint = os_match.and_then(|node| node.attribute("name")).map(str::to_string)
+            .or_else(|| {
+                let parts = ["vendor", "osfamily", "osgen"].iter()
+                    .filter_map(|key| os_class_node.and_then(|node| node.attribute(*key)))
+                    .filter(|value| !value.trim().is_empty())
+                    .collect::<Vec<_>>();
+                if parts.is_empty() { None } else { Some(parts.join(" ")) }
+            });
+        let os_accuracy = os_match.and_then(|node| node.attribute("accuracy"))
+            .or_else(|| os_class_node.and_then(|node| node.attribute("accuracy")))
+            .and_then(|value| value.parse::<u8>().ok());
+        let os_fingerprint_source = if os_match.is_some() { Some("Nmap OS detection".into()) }
+            else if os_class_node.is_some() { Some("Nmap OS class".into()) } else { None };
+        let os_class = os_class_node.and_then(|node| node.attribute("type"));
         let mut device = Device {
             ip, hostname: hostname.clone(),
             hostname_source: hostname.as_ref().map(|_| "Nmap hostname".into()),
             mac_address, manufacturer, open_ports, response_ms: None, icmp_response_ms: None,
             udp_responsive_ports: Vec::new(), os_fingerprint,
-            os_fingerprint_source: os_match.map(|_| "Nmap OS detection".into()),
+            os_fingerprint_source,
             os_accuracy, device_type: None, device_type_source: None, services
         };
         scanner::enrich_device_identity(&mut device);
@@ -141,6 +153,16 @@ mod tests {
         assert_eq!(item.os_fingerprint_source.as_deref(), Some("Nmap OS detection"));
         assert_eq!(item.device_type.as_deref(), Some("Network appliance"));
         assert_eq!(item.device_type_source.as_deref(), Some("Nmap OS class"));
+    }
+
+    #[test]
+    fn falls_back_to_nmap_os_class_when_os_match_is_missing() {
+        let xml = r#"<nmaprun><host><status state="up"/><address addr="192.168.1.2" addrtype="ipv4"/><os><osclass type="router" vendor="Juniper" osfamily="Junos" osgen="21.4" accuracy="91"/></os></host></nmaprun>"#;
+        let devices = parse_xml(xml).expect("valid Nmap XML");
+        assert_eq!(devices[0].os_fingerprint.as_deref(), Some("Juniper Junos 21.4"));
+        assert_eq!(devices[0].os_fingerprint_source.as_deref(), Some("Nmap OS class"));
+        assert_eq!(devices[0].os_accuracy, Some(91));
+        assert_eq!(devices[0].device_type.as_deref(), Some("Network appliance"));
     }
 
     #[test] fn ignores_hosts_without_ipv4_and_down_hosts() {
