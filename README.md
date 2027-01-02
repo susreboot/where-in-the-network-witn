@@ -8,7 +8,7 @@ Project site: [https://susreboot.github.io/where-in-the-network-witn/](https://s
 
 ## Current status
 
-Early development — v0.6.0 preview.
+Early development — v0.6.1 preview.
 
 The first milestone includes:
 - A native Rust desktop application built with egui/eframe.
@@ -186,6 +186,7 @@ Completed native scans are saved locally in a SQLite database under the current 
 - [x] Optional DNS and NTP UDP discovery using bounded protocol-valid requests; only valid responses are recorded, with UDP disabled by default.
 - [x] Improve hostname, OS, MAC, and device-type enrichment with bounded PTR/NetBIOS resolution, normalized MAC addresses, expanded offline OUI hints, native service-banner and protocol fingerprints, and clearly sourced port-based heuristics.
 - [x] Replace external Nmap enrichment with native bounded scanning of 100 common TCP ports and read-only application protocol probes.
+- [x] Add live fingerprint progress reporting and a responsive four-device card inventory.
 - [ ] Add TLS handshake, certificate metadata, ALPN, and HTTPS service/version identification.
 - [ ] Add optional TCP/IP stack OS fingerprinting using packet capture, with explicit privilege and driver requirements.
 - [ ] Expand native service signatures and version matching beyond the initial protocol set.
@@ -233,9 +234,9 @@ The workspace navigation presents one entry per destination. Settings is accesse
 
 The sidebar can be resized between a compact and expanded width. Central workspace padding uses a compact, consistent margin to preserve usable content space. Keyboard shortcuts are available from anywhere in the main application: **Ctrl+1** Overview, **Ctrl+2** NOC, **Ctrl+3** Scan History, **Ctrl+4** Help / About, and **Ctrl+5** Settings. Selecting Scan History with its shortcut also refreshes the saved scan list.
 
-## Version 0.6.0
+## Version 0.6.1
 
-v0.6.0 replaces the external Nmap enrichment workflow with native, bounded TCP service fingerprinting.
+v0.6.1 adds live per-host progress reporting to native fingerprinting and replaces the wide discovered-device table with a responsive four-card inventory layout.
 
 - The desktop window can shrink to 720×520. Overview, NOC, Scan History, Help / About, and Settings wrap, stack, or scroll so controls and text stay inside the window.
 - The scan-range inventory map sizes to the available pane. Device cards use fewer columns on narrow windows, and long hostnames, addresses, and port lists stay inside each card.
