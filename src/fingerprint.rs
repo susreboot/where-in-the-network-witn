@@ -39,10 +39,7 @@ const COMMON_PORTS: &[u16] = &[
     8443, 8888, 9000, 9001, 9042, 9090, 9091, 9200, 9300, 9418, 9443, 10000, 11211, 27017,
 ];
 
-pub fn start_scan(
-    networks: Vec<Ipv4Net>,
-    sender: Sender<Result<Vec<Device>, String>>,
-) {
+pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, String>>) {
     thread::spawn(move || {
         let runtime = match tokio::runtime::Builder::new_multi_thread()
             .enable_all()
