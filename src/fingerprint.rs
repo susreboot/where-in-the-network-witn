@@ -72,12 +72,14 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
             }
 
             let host_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(HOST_CONCURRENCY));
+            let netbios_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(16));
             let mut tasks = JoinSet::new();
             for ip in unique_hosts {
                 let slots = host_slots.clone();
+                let netbios = netbios_slots.clone();
                 tasks.spawn(async move {
                     let _permit = slots.acquire_owned().await.ok()?;
-                    fingerprint_host(ip).await
+                    fingerprint_host(ip, netbios).await
                 });
             }
 
@@ -92,13 +94,29 @@ pub fn start_scan(networks: Vec<Ipv4Net>, sender: Sender<Result<Vec<Device>, Str
                     }
                 }
             }
+            let neighbors = tokio::task::spawn_blocking(scanner::read_arp_cache)
+                .await
+                .unwrap_or_default();
+            for device in &mut devices {
+                if let Some(mac) = neighbors
+                    .get(&device.ip)
+                    .and_then(|value| scanner::normalize_mac_address(value))
+                {
+                    device.manufacturer = scanner::manufacturer_for_mac(&mac);
+                    device.mac_address = Some(mac);
+                    scanner::enrich_device_identity(device);
+                }
+            }
             devices.sort_by_key(|device| device.ip);
             let _ = sender.send(Ok(devices));
         });
     });
 }
 
-async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
+async fn fingerprint_host(
+    ip: Ipv4Addr,
+    netbios_slots: std::sync::Arc<tokio::sync::Semaphore>,
+) -> Option<Device> {
     let mut tasks = JoinSet::new();
     let port_slots = std::sync::Arc::new(tokio::sync::Semaphore::new(PORT_CONCURRENCY));
 
@@ -149,10 +167,11 @@ async fn fingerprint_host(ip: Ipv4Addr) -> Option<Device> {
         }
     }
 
+    let (hostname, hostname_source) = scanner::resolve_hostname(ip, netbios_slots).await;
     let mut device = Device {
         ip,
-        hostname: None,
-        hostname_source: None,
+        hostname,
+        hostname_source,
         mac_address: None,
         manufacturer: None,
         open_ports,
