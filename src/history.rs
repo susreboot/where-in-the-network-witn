@@ -372,7 +372,7 @@ pub fn export_noc_pdf(
     const H: f32 = 595.0;
     let mut pages: Vec<Vec<(f32, f32, f32, String, (u8,u8,u8))>> = Vec::new();
     let mut summary = Vec::new();
-    let mut add = |items: &mut Vec<(f32,f32,f32,String,(u8,u8,u8))>, x:f32,y:f32,size:f32,text:String,color:(u8,u8,u8)| {
+    let add = |items: &mut Vec<(f32,f32,f32,String,(u8,u8,u8))>, x:f32,y:f32,size:f32,text:String,color:(u8,u8,u8)| {
         items.push((x,y,size,text,color));
     };
     add(&mut summary, 42.0, 545.0, 9.0, "WITN  /  KNOW WHAT'S CONNECTED".into(), (8,127,140));
@@ -417,7 +417,7 @@ pub fn export_noc_pdf(
                 add(&mut page, 36.0, 528.0, 19.0, "Scan-range inventory map".into(), (20,39,55));
                 add(&mut page, 36.0, 510.0, 8.0, "CIDR grouping is inferred from supplied targets; it is not verified physical or Layer-2 topology.".into(), (90,108,124));
                 add(&mut page, 36.0, 480.0, 10.0, format!("{range}  ·  {} HOST{}  ·  SECTION {}", members.len(), if members.len()==1 { "" } else { "S" }, chunk_index+1), (8,127,140));
-                let mut y = 452.0;
+                let y = 452.0;
                 for (col_index, device) in chunk.iter().enumerate() {
                     let col = col_index % 4;
                     let row = col_index / 4;
@@ -689,7 +689,8 @@ mod tests {
         let html = export_noc_html(&[item.clone()], "192.168.1.0/24", None, 254, 254, "Completed");
         assert!(html.contains("Network infrastructure candidate"));
         assert!(html.contains("MAC vendor"));
-        let pdf = String::from_utf8_lossy(&export_noc_pdf(&[item], "192.168.1.0/24", None, 254, 254, "Completed"));
+        let pdf_bytes = export_noc_pdf(&[item], "192.168.1.0/24", None, 254, 254, "Completed");
+        let pdf = String::from_utf8_lossy(&pdf_bytes);
         assert!(pdf.contains("Network infrastructure"));
     }
 
