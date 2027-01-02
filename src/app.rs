@@ -2968,7 +2968,7 @@ impl eframe::App for WitnApp {
                     .max_width(pane_width(ui))
                     .max_height(520.0)
                     .show(ui, |ui| {
-                    e    gui::Grid::new("devices_grid")
+                        egui::Grid::new("devices_grid")
                             .num_columns(card_columns)
                             .spacing([12.0, 12.0])
                             .show(ui, |ui| {
@@ -3002,7 +3002,9 @@ impl eframe::App for WitnApp {
                                             }
                                             ui.label(
                                                 egui::RichText::new(
-                                                    device.hostname.as_deref().unwrap_or("Hostname not resolved"),
+                                                    device.hostname
+                                                        .as_deref()
+                                                        .unwrap_or("Hostname not resolved"),
                                                 )
                                                 .size(11.0)
                                                 .strong(),
@@ -3010,7 +3012,9 @@ impl eframe::App for WitnApp {
                                             ui.label(
                                                 egui::RichText::new(format!(
                                                     "{}  ·  {}",
-                                                    device.manufacturer.as_deref().unwrap_or("Unknown vendor"),
+                                                    device.manufacturer
+                                                        .as_deref()
+                                                        .unwrap_or("Unknown vendor"),
                                                     device_type_label(device)
                                                 ))
                                                 .size(9.5)
@@ -3019,7 +3023,9 @@ impl eframe::App for WitnApp {
                                             ui.label(
                                                 egui::RichText::new(format!(
                                                     "OS: {}",
-                                                    device.os_fingerprint.as_deref().unwrap_or("Not identified")
+                                                    device.os_fingerprint
+                                                        .as_deref()
+                                                        .unwrap_or("Not identified")
                                                 ))
                                                 .size(10.0)
                                                 .color(white()),
@@ -3030,7 +3036,12 @@ impl eframe::App for WitnApp {
                                                     if device.open_ports.is_empty() {
                                                         "None detected".to_string()
                                                     } else {
-                                                        device.open_ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
+                                                        device
+                                                            .open_ports
+                                                            .iter()
+                                                            .map(u16::to_string)
+                                                            .collect::<Vec<_>>()
+                                                            .join(", ")
                                                     }
                                                 ))
                                                 .size(9.5)
@@ -3038,9 +3049,11 @@ impl eframe::App for WitnApp {
                                             );
                                             if !device.services.is_empty() {
                                                 ui.label(
-                                                    egui::RichText::new(device.services.join(" · "))
-                                                        .size(9.0)
-                                                        .color(muted()),
+                                                    egui::RichText::new(
+                                                        device.services.join(" · "),
+                                                    )
+                                                    .size(9.0)
+                                                    .color(muted()),
                                                 );
                                             }
                                         });
@@ -3048,8 +3061,8 @@ impl eframe::App for WitnApp {
                                         ui.end_row();
                                     }
                                 }
-                        });
-                });
+                            });
+                    });
                 if self.devices.is_empty() {
                     ui.add_space(18.0);
                     ui.vertical_centered(|ui| {
