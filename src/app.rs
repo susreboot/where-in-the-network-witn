@@ -529,7 +529,7 @@ impl WitnApp {
                     if let Some(existing) = self.devices.iter_mut().find(|device| device.ip == incoming.ip) {
                         if existing.hostname.is_none() && incoming.hostname.is_some() { existing.hostname = incoming.hostname; existing.hostname_source = incoming.hostname_source; }
                         if existing.mac_address.is_none() { existing.mac_address = incoming.mac_address; }
-                        if existing.manufacturer.is_none() { existing.manufacturer = incoming.manufacturer; }
+                        if incoming.manufacturer.is_some() { existing.manufacturer = incoming.manufacturer; }
                         if incoming.os_fingerprint.is_some() { existing.os_fingerprint = incoming.os_fingerprint; existing.os_fingerprint_source = incoming.os_fingerprint_source; existing.os_accuracy = incoming.os_accuracy; }
                         if incoming.device_type.is_some() { existing.device_type = incoming.device_type; existing.device_type_source = incoming.device_type_source; }
                         for port in incoming.open_ports { if !existing.open_ports.contains(&port) { existing.open_ports.push(port); } }
