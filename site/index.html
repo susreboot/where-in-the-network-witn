@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WITN - Where in the Network</title>
+<title>WITN. Where in the Network</title>
 <meta name="description" content="WITN shows you what is connected to your network - devices, names, and makers - in plain language. No networking degree needed.">
 <style>
 :root {
@@ -101,6 +101,8 @@ h1 {
   margin-bottom: 12px;
 }
 h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 255, 204, 0.55); }
+.hero-brand { color: var(--text); white-space: nowrap; }
+.hero-brand .brand-dot { color: var(--accent); text-shadow: 0 0 22px rgba(0, 255, 204, 0.7); }
 .tagline {
   font-size: 1.35rem;
   color: var(--accent-2);
@@ -131,7 +133,7 @@ h1 em { font-style: normal; color: var(--accent); text-shadow: 0 0 22px rgba(0, 
 }
 .cta.ghost:hover { background: rgba(0, 255, 204, 0.08); box-shadow: 0 0 22px rgba(0, 255, 204, 0.3); }
 .hero-visual { display: flex; justify-content: center; }
-.hero-visual svg { width: 100%; max-width: 420px; height: auto; }
+.hero-visual svg { width: 100%; max-width: 420px; height: auto; animation: heroDrift 8s ease-in-out infinite; transform-origin: 50% 50%; }
 .hero-visual .node { animation: pulse 3.2s ease-in-out infinite; }
 section { padding: clamp(4rem, 8vw, 8rem) 0; scroll-margin-top: 88px; }
 section h2 { font-size: 1.5rem; letter-spacing: -0.01em; margin-bottom: 8px; }
@@ -264,6 +266,10 @@ footer a { color: var(--accent); text-decoration: none; }
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
 }
+@keyframes heroDrift {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-12px) rotate(1.5deg); }
+}
 .hero-text > * { animation: rise 540ms ease-out backwards; }
 .hero-text > *:nth-child(2) { animation-delay: 120ms; }
 .hero-text > *:nth-child(3) { animation-delay: 240ms; }
@@ -306,7 +312,7 @@ footer a { color: var(--accent); text-decoration: none; }
     <section class="hero">
       <div class="hero-text">
         <div class="badge">v0.5.0 preview - early development</div>
-        <h1>WITN - <em>Where in the Network</em></h1>
+        <h1><span class="hero-brand">WITN<span class="brand-dot">.</span></span> <em>Where in the Network</em></h1>
         <div class="tagline">Know what's connected.</div>
         <p class="sub">
           WITN takes a look at your network - the laptops, printers, servers, cameras,
