@@ -685,9 +685,9 @@ pub struct WitnApp {
     gateway_checked: bool,
     gateway_ip: Option<Ipv4Addr>,
     theme_mode: u8,
-    nmap_busy: bool,
-    nmap_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
-    nmap_notice: Option<String>,
+    fingerprint_busy: bool,
+    fingerprint_receiver: Option<Receiver<Result<Vec<Device>, String>>>,
+    fingerprint_notice: Option<String>,
     history_open: bool,
     help_open: bool,
     history_entries: Vec<crate::history::HistoryEntry>,
@@ -991,21 +991,21 @@ impl WitnApp {
         }
     }
 
-    fn begin_nmap_scan(&mut self) {
+    fn begin_fingerprint_scan(&mut self) {
         match scanner::parse_networks(&self.network) {
             Ok(networks) => {
                 let (tx, rx) = mpsc::channel();
-                self.nmap_receiver = Some(rx);
-                self.nmap_busy = true;
-                self.nmap_notice = Some("Nmap is running service and OS fingerprint checks. This may take several minutes.".into());
-                crate::nmap::start_scan(networks, tx);
+                self.fingerprint_receiver = Some(rx);
+                self.fingerprint_busy = true;
+                self.fingerprint_notice = Some("Native fingerprinting is checking common TCP services and collecting application-level OS evidence.".into());
+                crate::fingerprint::start_scan(networks, tx);
             }
-            Err(message) => self.nmap_notice = Some(message),
+            Err(message) => self.fingerprint_notice = Some(message),
         }
     }
 
-    fn poll_nmap(&mut self, ctx: &egui::Context) {
-        let Some(receiver) = self.nmap_receiver.take() else {
+    fn poll_fingerprint(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = self.fingerprint_receiver.take() else {
             return;
         };
         match receiver.try_recv() {
@@ -1053,8 +1053,8 @@ impl WitnApp {
                     }
                 }
                 self.label_default_gateway();
-                self.nmap_notice = Some(format!(
-                    "Nmap enrichment complete. {count} responsive hosts imported or updated."
+                self.fingerprint_notice = Some(format!(
+                    "Native fingerprinting complete. {count} responsive hosts imported or updated."
                 ));
                 if let Err(message) = crate::history::update_latest_scan_devices(&self.devices) {
                     self.history_error = Some(message);
@@ -1062,19 +1062,19 @@ impl WitnApp {
                     self.history_error = None;
                     self.history_entries = crate::history::list_scans().unwrap_or_default();
                 }
-                self.nmap_busy = false;
+                self.fingerprint_busy = false;
             }
             Ok(Err(error)) => {
-                self.nmap_notice = Some(error);
-                self.nmap_busy = false;
+                self.fingerprint_notice = Some(error);
+                self.fingerprint_busy = false;
             }
             Err(mpsc::TryRecvError::Empty) => {
-                self.nmap_receiver = Some(receiver);
+                self.fingerprint_receiver = Some(receiver);
                 ctx.request_repaint_after(std::time::Duration::from_millis(200));
             }
             Err(mpsc::TryRecvError::Disconnected) => {
-                self.nmap_notice = Some("Nmap worker stopped unexpectedly.".into());
-                self.nmap_busy = false;
+                self.fingerprint_notice = Some("Native fingerprinting worker stopped unexpectedly.".into());
+                self.fingerprint_busy = false;
             }
         }
     }
@@ -2078,7 +2078,7 @@ impl eframe::App for WitnApp {
         NEON_MODE.store(self.theme_mode == 2, std::sync::atomic::Ordering::Relaxed);
         configure_style(ctx);
         self.poll_scan(ctx);
-        self.poll_nmap(ctx);
+        self.poll_fingerprint(ctx);
         self.poll_snmp(ctx);
         if !self.gateway_checked {
             self.gateway_ip = detect_default_gateway();
@@ -2406,7 +2406,7 @@ impl eframe::App for WitnApp {
                     "Troubleshooting",
                     &[
                         ("No devices found", "Confirm the target CIDR, local routing, firewall rules, and selected TCP ports. Network ACLs and host firewalls may block probes. Try a known reachable address and an expected listening port."),
-                        ("Nmap is unavailable", "Install Nmap separately and ensure nmap.exe is on PATH. Restart WITN after changing PATH. OS fingerprinting may require Npcap and elevated privileges."),
+                        ("Native fingerprinting returns limited results", "Only services that respond to the supported protocol probes can be identified. OS-family labels are based on application banners and protocol responses, not raw TCP/IP stack fingerprinting."),
                         ("SNMPv3 times out", "Verify the target IP, UDP/161 reachability, username, SHA-256 authentication, AES-128 privacy, and device-side SNMPv3 permissions. Use a least-privilege read-only account."),
                     ],
                     "History and exports",
@@ -2752,9 +2752,9 @@ impl eframe::App for WitnApp {
                             .strong().color(egui::Color32::from_rgb(7, 19, 27))
                     ).fill(cyan()).corner_radius(egui::CornerRadius::same(7));
                     if ui.add_enabled(!self.scanning, button).clicked() { self.begin_scan(); }
-                    let nmap_button = egui::Button::new(egui::RichText::new(if self.nmap_busy { "Nmap running..." } else { "Nmap enrich" }).strong())
+                    let fingerprint_button = egui::Button::new(egui::RichText::new(if self.fingerprint_busy { "Fingerprinting..." } else { "Fingerprint devices" }).strong())
                         .fill(panel_alt()).stroke(egui::Stroke::new(1.0_f32, cyan()));
-                    if ui.add_enabled(!self.nmap_busy && !self.scanning, nmap_button).clicked() { self.begin_nmap_scan(); }
+                    if ui.add_enabled(!self.fingerprint_busy && !self.scanning, fingerprint_button).clicked() { self.begin_fingerprint_scan(); }
                 });
                 ui.add_space(8.0);
                 ui.horizontal_wrapped(|ui| {
@@ -2792,11 +2792,11 @@ impl eframe::App for WitnApp {
                 ui.checkbox(&mut self.udp_enabled, "Enable optional UDP discovery (DNS 53 / NTP 123)");
                 ui.label(egui::RichText::new("Sends one small DNS query and one NTP client request per target, with a 700 ms response timeout. Only protocol-valid replies are recorded. UDP silence is inconclusive, not proof a port is closed.")
                     .size(10.0).color(muted()));
-                ui.label(egui::RichText::new("Optional: install Nmap separately and add nmap.exe to PATH. Run Nmap enrichment against these same validated targets.")
+                ui.label(egui::RichText::new("Native fingerprinting checks a curated set of common TCP services, identifies readable service banners and protocol responses, and derives cautious OS-family hints. It is limited to 1,024 target addresses per run.")
                     .size(10.0).color(muted()));
-                if let Some(notice) = &self.nmap_notice {
+                if let Some(notice) = &self.fingerprint_notice {
                     ui.add_space(6.0);
-                    ui.label(egui::RichText::new(notice).size(10.5).color(if self.nmap_busy { cyan() } else { muted() }));
+                    ui.label(egui::RichText::new(notice).size(10.5).color(if self.fingerprint_busy { cyan() } else { muted() }));
                 }
                 // Preview all configured ranges and the deduplicated target count.
                 let target_text = self.network.trim();
