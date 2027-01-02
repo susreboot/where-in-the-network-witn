@@ -4,6 +4,8 @@
 
 WITN is a Windows-first network discovery utility designed to make local network visibility approachable. It pairs a focused discovery engine with a clean, modern desktop interface and plain-English explanations.
 
+Project site: [https://susreboot.github.io/where-in-the-network-witn/](https://susreboot.github.io/where-in-the-network-witn/). The page source lives in [`site/`](site/) and is published from the `gh-pages` branch.
+
 ## Current status
 
 Early development — v0.5.0 preview.
